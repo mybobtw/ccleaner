@@ -263,7 +263,7 @@ void ApplySettings() {
     e.clear();
     if (!SaveConfig(app.cfgPath, app.cfg, e)) { ok = false; err += e; }
     if (ok) app.settingsDirty = false;
-    SetStatus(ok ? L"已儲存設定，並套用排程與開機啟動" : L"儲存/套用失敗: " + err);
+    SetStatus(ok ? L"已儲存至 " + app.cfgPath + L"，並套用排程與開機啟動" : L"儲存/套用失敗: " + err);
 }
 
 void StartClean() {
