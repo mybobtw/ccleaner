@@ -71,7 +71,9 @@ const wchar_t* kDayNames[7] = {L"一", L"二", L"三", L"四", L"五", L"六", L
 struct App {
     HWND hwnd = nullptr;
     std::wstring cfgPath;
-    Config cfg;
+    Config cfg;    // working copy edited by the widgets (not in effect until saved)
+    Config saved;  // last saved settings: what 立即清理, the tray and the schedule actually use
+    bool unsaved = false;
     float s = 1.0f;
     int pw = 0, ph = 0;
     std::vector<Widget> ws;
@@ -242,6 +244,7 @@ void Sync() {
     W(W_AUTOSTART)->checked = app.cfg.autostart;
     W(W_DRYRUN)->checked = app.dryRun;
     W(W_RANGE)->text = L"近 " + std::to_wstring(app.chartN) + L" 次";
+    W(W_SAVE)->text = app.unsaved ? L"儲存設定 *" : L"儲存設定";
     Widget* c = W(W_CLEAN);
     c->text = app.busy ? L"清理中…" : L"立即清理";
     c->enabled = !app.busy;
@@ -273,8 +276,11 @@ void ApplySettings() {
     e.clear();
     if (!ApplySchedule(app.cfg, e)) { ok = false; err += e + L" "; }
     e.clear();
+    app.cfg.dryRun = app.dryRun;
+    app.cfg.chartPoints = app.chartN;
     if (!SaveConfig(app.cfgPath, app.cfg, e)) { ok = false; err += e; }
-    if (ok) app.settingsDirty = false;
+    if (ok) { app.saved = app.cfg; app.unsaved = false; app.settingsDirty = false; }
+    Sync();
     SetStatus(ok ? L"已儲存至 " + app.cfgPath + L"，並套用排程與開機啟動" : L"儲存/套用失敗: " + err);
 }
 
@@ -282,12 +288,12 @@ void StartClean() {
     if (app.busy) return;
     if (app.worker.joinable()) app.worker.join();
     Options o;
-    o.dryRun = app.dryRun;
-    Config copy = app.cfg;
+    o.dryRun = app.saved.dryRun;  // only saved settings take effect
+    Config copy = app.saved;
     app.busy = true;
     app.cancel = false;
     app.pct = 0;
-    SetStatus(o.dryRun ? L"預覽中…" : L"清理中…");
+    SetStatus(std::wstring(o.dryRun ? L"預覽中…" : L"清理中…") + (app.unsaved ? L"（使用已儲存的設定，未儲存的變更不生效）" : L""));
     Sync();
     app.worker = std::thread([copy, o]() {
         Summary sm = RunClean(copy, o, [](const std::wstring& m) { SetStatus(m); }, &app.cancel,
@@ -312,10 +318,13 @@ void OnDone(bool dry) {
     app.lastDry = dry;
     std::wstring line = SummaryLine(sm, dry);
     if (!dry) {
-        app.cfg.stats.push_back({NowIso(), sm.bytes});
-        if (app.cfg.stats.size() > 30) app.cfg.stats.erase(app.cfg.stats.begin(), app.cfg.stats.end() - 30);
+        for (Config* cp : {&app.cfg, &app.saved}) {
+            cp->stats.push_back({NowIso(), sm.bytes});
+            if (cp->stats.size() > 30) cp->stats.erase(cp->stats.begin(), cp->stats.end() - 30);
+        }
         std::wstring err;
-        if (!SaveConfig(app.cfgPath, app.cfg, err)) line += L"  (設定檔寫入失敗: " + err + L")";
+        // write the saved copy only: unsaved edits must not reach the file
+        if (!SaveConfig(app.cfgPath, app.saved, err)) line += L"  (設定檔寫入失敗: " + err + L")";
     }
     WriteRunLog(app.cfgPath, line, app.cfg.logRetentionDays);
     SetStatus(line);
@@ -361,11 +370,9 @@ void Activate(int id) {
             case W_CLOSE: PostMessageW(app.hwnd, WM_CLOSE, 0, 0); break;
         }
     }
-    if (id != W_CLOSE && id != W_SAVE) {  // every change is persisted to the .xml right away
-        c.dryRun = app.dryRun;
-        c.chartPoints = app.chartN;
-        std::wstring e;
-        if (!SaveConfig(app.cfgPath, c, e)) SetStatus(L"設定檔寫入失敗: " + e);
+    if (id != W_CLOSE && id != W_SAVE && id != W_CLEAN && id != W_MINI) {
+        app.unsaved = true;  // nothing is written or applied until 儲存設定
+        SetStatus(L"有未儲存的變更，按「儲存設定」才會生效");
     }
     Sync();
 }
@@ -725,12 +732,7 @@ void LoadLogo(HINSTANCE hi) {
 void CloseApp() {
     app.cancel = true;
     if (app.worker.joinable()) app.worker.join();
-    if (app.settingsDirty) ApplySettings();
-    else {
-        std::wstring err;
-        SaveConfig(app.cfgPath, app.cfg, err);
-    }
-    app.tray.Remove();
+    app.tray.Remove();  // unsaved changes are discarded on purpose
     KillTimer(app.hwnd, kTimerId);
     DestroyWindow(app.hwnd);
 }
@@ -829,7 +831,6 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             CloseApp();
             return 0;
         case WM_ENDSESSION:
-            if (wp) { std::wstring e; SaveConfig(app.cfgPath, app.cfg, e); }
             return 0;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -855,6 +856,7 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
     app.cfg.autostart = GetAutostart();
     app.dryRun = app.cfg.dryRun;
     app.chartN = app.cfg.chartPoints;
+    app.saved = app.cfg;
 
     app.famUi.reset(new G::FontFamily(theme::kUiFont));
     app.famMono.reset(new G::FontFamily(theme::kMonoFont));
