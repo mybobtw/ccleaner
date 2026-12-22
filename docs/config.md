@@ -25,7 +25,7 @@
   <CookieWhitelist>
     <Domain>example.com</Domain>                  <!-- 清 Cookie 時保留此網域與其子網域 -->
   </CookieWhitelist>
-  <SystemPaths minAgeHours="24">                  <!-- 只刪超過 N 小時未修改的檔案 -->
+  <SystemPaths minAgeHours="0">                   <!-- 只刪超過 N 小時未修改的檔案；0 = 全部（預設） -->
     <Path>%TEMP%</Path>
     <Exclude>*.lock</Exclude>                     <!-- 萬用字元 * ?，比對檔名或完整路徑 -->
   </SystemPaths>

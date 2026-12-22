@@ -50,7 +50,7 @@ struct Config {
     std::vector<CustomPath> customs;
     std::vector<std::wstring> cookieWhitelist;
     // System paths
-    int minAgeHours = 24;
+    int minAgeHours = 0;       // 0 = every file in the temp paths is eligible
     std::vector<std::wstring> sysPaths;
     std::vector<std::wstring> excludes;
     // Items + stats

@@ -148,6 +148,7 @@ struct Ctx {
     const std::vector<std::wstring>* excl = nullptr;
     const Config* cfg = nullptr;
     bool sqlLibWarned = false;
+    std::function<void()> unit;  // called once per top-level entry (temp phase only)
 };
 
 uint64_t FtU64(const FILETIME& f) { return ((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime; }
@@ -182,7 +183,7 @@ bool Excluded(const Ctx& c, const std::wstring& name, const std::wstring& full) 
 }
 
 // Deletes everything below dir. Reparse points (junctions / symlinks) are never followed.
-void DelTree(Ctx& c, const std::wstring& dir, bool keepRoot) {
+void DelTree(Ctx& c, const std::wstring& dir, bool keepRoot, int depth = 0) {
     if (Cancelled(c)) return;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr,
@@ -191,12 +192,13 @@ void DelTree(Ctx& c, const std::wstring& dir, bool keepRoot) {
     do {
         std::wstring name = fd.cFileName;
         if (name == L"." || name == L"..") continue;
+        if (depth == 0 && c.unit) c.unit();
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
         std::wstring full = dir + L"\\" + name;
         if (c.filter && Excluded(c, name, full)) continue;
         bool old = !c.filter || FtU64(fd.ftLastWriteTime) <= c.cutoff;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-            DelTree(c, full, false);
+            DelTree(c, full, false, depth + 1);
             if (!c.dry && old) RemoveDirectoryW(full.c_str());  // non-empty => silently kept
         } else if (old) {
             DelFileInfo(c, full, ((uint64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow, fd.dwFileAttributes);
@@ -554,7 +556,20 @@ std::vector<std::wstring> EnumProfiles(const BrowserTarget& t) {
 
 // ---------------------------------------------------------------- main run
 
-Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const std::atomic<bool>* cancel) {
+int CountEntries(const std::wstring& dir) {
+    int n = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (wcscmp(fd.cFileName, L".") != 0 && wcscmp(fd.cFileName, L"..") != 0) n++;
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return n;
+}
+
+Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const std::atomic<bool>* cancel,
+                 const ProgressFn& progress) {
     Summary s;
     ULONGLONG t0 = GetTickCount64();
     Ctx c;
@@ -578,6 +593,23 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
         for (auto& r : t.roots) if (IsDirW(r)) present = true;
         if (pick && present && anyBrowserItem) sel.push_back(t);
     }
+
+    // progress: one unit per (browser, item) plus one per top-level entry of each temp path
+    int total = 0, done = 0, lastPct = -1;
+    for (size_t i = 0; i < sel.size(); i++)
+        for (auto& d : kItemDefs)
+            if (wcscmp(d.id, L"temp") != 0 && cfg.ItemChecked(d.id)) total++;
+    if (tempOn)
+        for (auto& raw : cfg.sysPaths) {
+            std::wstring p = ExpandEnv(raw);
+            if (!IsDangerousRoot(p) && IsDirW(p)) total += CountEntries(p);
+        }
+    if (total < 1) total = 1;
+    auto report = [&]() {
+        int pct = done >= total ? 100 : done * 100 / total;
+        if (pct > lastPct) { lastPct = pct; if (progress) progress(pct); }
+    };
+    report();
 
     // 1. close running browsers
     if (!opt.noKill && !opt.dryRun && cfg.killBrowsers) {
@@ -610,6 +642,8 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
                 }
                 if (Cancelled(c)) return;
             }
+            done++;
+            report();
             if (s.bytes != before.bytes || s.files != before.files || s.dbOps != before.dbOps ||
                 s.skipped != before.skipped || s.failed != before.failed) {
                 std::wstring m = L"  " + tag + L"[" + t.label + L"] " + ItemLabel(itemId) + L": " +
@@ -641,6 +675,7 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
         c.filter = true;
         c.cutoff = now > age ? now - age : 0;
         c.excl = &cfg.excludes;
+        c.unit = [&]() { done++; report(); };
         for (auto& raw : cfg.sysPaths) {
             std::wstring p = ExpandEnv(raw);
             if (IsDangerousRoot(p)) { Say(c, L"  [略過] 不安全的路徑: " + p); s.skipped++; continue; }
@@ -652,6 +687,8 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
         }
     }
 
+    done = total;
+    report();
     s.ms = (uint32_t)(GetTickCount64() - t0);
     return s;
 }

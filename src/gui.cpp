@@ -89,6 +89,7 @@ struct App {
     // clean state
     std::thread worker;
     std::atomic<bool> busy{false}, cancel{false};
+    std::atomic<int> pct{0};
     std::mutex mu;
     std::wstring status = L"就緒";
     Summary last;
@@ -274,10 +275,12 @@ void StartClean() {
     Config copy = app.cfg;
     app.busy = true;
     app.cancel = false;
+    app.pct = 0;
     SetStatus(o.dryRun ? L"預覽中…" : L"清理中…");
     Sync();
     app.worker = std::thread([copy, o]() {
-        Summary sm = RunClean(copy, o, [](const std::wstring& m) { SetStatus(m); }, &app.cancel);
+        Summary sm = RunClean(copy, o, [](const std::wstring& m) { SetStatus(m); }, &app.cancel,
+                              [](int p) { app.pct = p; app.dirty = true; });
         {
             std::lock_guard<std::mutex> lk(app.mu);
             app.last = sm;
@@ -547,7 +550,7 @@ void DrawSummary(G::Graphics& g) {
     bool busy = app.busy;
     std::wstring cap = busy ? L"處理中…" : (have && dry ? L"預覽：可釋放容量（未刪除）" : L"本次釋放容量");
     Txt(g, cap, *app.fUiB, theme::Text2(), S(Lr(36, 398, 330, 26)));
-    std::wstring big = busy ? L"…" : (have ? FormatBytes(sm.bytes) : L"—");
+    std::wstring big = busy ? std::to_wstring(app.pct.load()) + L"%" : (have ? FormatBytes(sm.bytes) : L"—");
     Txt(g, big, *app.fBig, theme::Amber(), S(Lr(36, 426, 330, 44)));
     if (busy) {
         G::RectF tr = S(Lr(36, 486, 328, 6));
@@ -557,11 +560,8 @@ void DrawSummary(G::Graphics& g) {
         g.FillPath(&track, &p);
         G::GraphicsState st = g.Save();
         g.SetClip(&p);
-        float t = (float)(GetTickCount64() % 1400) / 1400.0f;
-        float segW = 110 * k;
-        float x = tr.X - segW + (tr.Width + segW) * t;
         G::SolidBrush seg(theme::Amber());
-        g.FillRectangle(&seg, x, tr.Y, segW, tr.Height);
+        g.FillRectangle(&seg, tr.X, tr.Y, tr.Width * app.pct.load() / 100.0f, tr.Height);  // determinate bar
         g.Restore(st);
     } else if (have) {
         wchar_t b[96];

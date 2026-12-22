@@ -33,6 +33,7 @@ struct BrowserTarget {
 };
 
 using LogFn = std::function<void(const std::wstring&)>;
+using ProgressFn = std::function<void(int percent)>;  // 0..100, never decreases
 
 std::wstring FormatBytes(uint64_t b);                       // 1024 based, B/KB/MB/GB/TB
 bool WildcardMatch(const std::wstring& pat, const std::wstring& s);  // case-insensitive * ?
@@ -49,7 +50,7 @@ std::vector<BrowserTarget> ResolveTargets(const Config& cfg);
 std::vector<std::wstring> EnumProfiles(const BrowserTarget& t);
 
 Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log,
-                 const std::atomic<bool>* cancel = nullptr);
+                 const std::atomic<bool>* cancel = nullptr, const ProgressFn& progress = nullptr);
 std::wstring SummaryLine(const Summary& s, bool dryRun);
 std::wstring NowIso();   // YYYY-MM-DDTHH:MM:SS (local)
 void WriteRunLog(const std::wstring& configPath, const std::wstring& line, int retentionDays);

@@ -118,7 +118,7 @@ static void TestConfig() {
     CHECK((int)d.items.size() == kItemCount);
     CHECK(d.ItemChecked(L"history") && d.ItemChecked(L"temp") && d.ItemChecked(L"compact"));
     CHECK(!d.ItemChecked(L"passwords") && !d.ItemChecked(L"forms") && !d.ItemChecked(L"bookmarkbak") && !d.ItemChecked(L"cookies"));
-    CHECK(d.gracefulTimeoutMs == 3000 && d.forceTimeoutMs == 5000);
+    CHECK(d.gracefulTimeoutMs == 3000 && d.forceTimeoutMs == 5000 && d.minAgeHours == 0);
 
     std::wstring f = g_root + L"\\cfg.xml", err;
     Config c = DefaultConfig();
@@ -243,6 +243,16 @@ static void TestRunClean() {
 
     Config cfg = FixtureCfg(ud, tmp);
     cfg.excludes = {L"*.keep"};
+
+    // progress: monotonic, starts at 0, ends at 100
+    {
+        std::vector<int> seen;
+        Options po; po.dryRun = true;
+        RunClean(cfg, po, nullptr, nullptr, [&](int p) { seen.push_back(p); });
+        bool mono = !seen.empty() && seen.front() == 0 && seen.back() == 100;
+        for (size_t i = 1; i < seen.size(); i++) if (seen[i] < seen[i - 1]) mono = false;
+        CHECK(mono && seen.size() > 2);
+    }
 
     // dry run changes nothing
     Options dry; dry.dryRun = true;

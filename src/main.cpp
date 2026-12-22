@@ -206,8 +206,15 @@ int RunCli(const Args& a) {
 
     Options o;
     o.dryRun = a.dry; o.noKill = a.noKill; o.includeTemp = a.incTemp; o.skipTemp = a.skipTemp; o.only = a.browsers;
-    LogFn log = [&](const std::wstring& m) { if (!a.quiet) Out(m); };
-    Summary s = RunClean(cfg, o, log, nullptr);
+    int pct = 0;
+    LogFn log = [&](const std::wstring& m) {
+        if (a.quiet) return;
+        wchar_t pre[16];
+        swprintf(pre, 16, L"[%3d%%] ", pct);
+        Out(pre + m);
+    };
+    ProgressFn prog = [&](int p) { pct = p; };
+    Summary s = RunClean(cfg, o, log, nullptr, prog);
     std::wstring line = SummaryLine(s, a.dry);
     Out(line);
     WriteRunLog(path, line, cfg.logRetentionDays);
