@@ -4,7 +4,7 @@
 
 由使用者提供的完整規格實作：MSVC C++17 / Win32 / GDI+ / x64、`/MT`、無數位簽章、禁用 PowerShell。
 目錄結構與規格相同，另加 `src/util.h`（共用小工具）、`tests/test_core.cpp`、`build.bat`、`docs/config.md`。
-`config.xml` 與 exe 放在同一目錄（`build\config.xml`），是執行時產生的使用者狀態，列入 `.gitignore`，格式見 [config.md](config.md)。
+`browser_cleaner.xml` 與 exe 放在同一目錄（`build\browser_cleaner.xml`），是執行時產生的使用者狀態，列入 `.gitignore`，格式見 [config.md](config.md)。
 
 ## 清理項目與預設
 

@@ -10,7 +10,7 @@
 3. UI 詳細描述
 4. 清理引擎與行為
 5. CLI
-6. 設定檔 config.xml
+6. 設定檔 browser_cleaner.xml
 7. 排程、開機啟動、系統匣
 8. 建置、測試、簽章
 9. 假設與待驗證
@@ -38,7 +38,7 @@ ccleaner/
 ├── docs/          all_in_one.md  spec.md  config.md  signing.md
 ├── src/           main  gui  ui_theme  tray  cleaner  process  sqlite_helper  scheduler  config_xml  util  app.rc
 ├── tests/         test_core.cpp
-└── build/         browser_cleaner.exe  config.xml  logs/   （皆不進版控）
+└── build/         browser_cleaner.exe  browser_cleaner.xml  logs/   （皆不進版控）
 ```
 
 | 模組 | 職責 |
@@ -71,7 +71,8 @@ ccleaner/
 | 7 | 「按下『儲存設定』，並無產生 .xml」 | 查出是檔案放在上一層；狀態列顯示完整路徑 |
 | 8 | 「排程功能，直接利用 windows 排程工作器」 | 確認一律走 `schtasks.exe`，無自製排程 |
 | 9 | 「維持按儲存」 | 排程／開機啟動維持「按儲存設定」才套用 |
-| 10 | 「xml 要與程式在同一目錄」 | `config.xml` 固定放在 exe 同目錄 |
+| 10 | 「xml 要與程式在同一目錄」 | 設定檔固定放在 exe 同目錄（當時檔名 `config.xml`） |
+| 10b | 「xml 的主檔案，要與程式的檔名相同」 | 檔名改為與 exe 相同：`browser_cleaner.xml` |
 | 11 | 「在 CLI 下 /?，要按兩、三下 Enter，才會跳到 C:」 | CLI 輸出後補送 Enter 重繪提示字元 |
 | 12 | 「清理過程，要有顯示進度，用百分比表示之、經測試 %TEMP% 內檔案，沒有清除」 | 百分比進度；`minAgeHours` 預設改為 0 |
 | 13 | 「這功能（折線圖）是如何得知？記錄在那？」 | 說明 `<RecentStats>` |
@@ -144,7 +145,7 @@ browser_cleaner/
 
 與原規格的差異（皆由後續提示決定）：
 
-- 規格要求 `config.xml` 在專案根目錄；第 10 項提示改為「與 exe 同目錄」（`build\config.xml`）。
+- 規格要求 `browser_cleaner.xml` 在專案根目錄；第 10 項提示改為「與 exe 同目錄」（`build\browser_cleaner.xml`）。
 - 規格寫「不需要數位簽章」；第 14 項提示要求後加入可選的自簽章。
 - 額外加入 `--tray`（開機啟動用）、`util.h`、`tests/`、`build.bat`。
 
@@ -278,7 +279,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | 資料點 | 直徑 8 的琥珀圓點 + 1.5 px 海軍藍外環 |
 | 無資料 | 「尚無清理紀錄」置中淡色 |
 
-資料來源：`config.xml` 的 `<RecentStats>`（見 6.3）；Y 軸以區間最大值為頂，因此最大那筆永遠貼頂。
+資料來源：`browser_cleaner.xml` 的 `<RecentStats>`（見 6.3）；Y 軸以區間最大值為頂，因此最大那筆永遠貼頂。
 
 #### 動作按鈕（y=574，高 40）與狀態列
 
@@ -286,7 +287,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | --- | --- | --- |
 | 立即清理 | (20, 150×40) | 主要（琥珀實心、海軍藍粗體字）；執行中文字改「清理中…」且停用 |
 | 儲存設定 | (182, 120×40) | 次要（藍色半透明填色 + 藍框） |
-| 狀態列 | (20,624) 740×28 | 單行、超長以「…」截斷；顯示最新一行記錄、完成摘要、儲存結果（含 `config.xml` 完整路徑）、錯誤訊息 |
+| 狀態列 | (20,624) 740×28 | 單行、超長以「…」截斷；顯示最新一行記錄、完成摘要、儲存結果（含 `browser_cleaner.xml` 完整路徑）、錯誤訊息 |
 
 ### 3.6 元件外觀與狀態
 
@@ -308,7 +309,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 - **滑鼠**：`WM_MOUSEMOVE` 更新 hover（`TrackMouseEvent(TME_LEAVE)` 負責離開）；按下記錄目標並 `SetCapture`；**放開時仍在同一元件上才觸發**。hover 於元件時游標為手形。
 - **鍵盤**：`Tab` / `Shift+Tab` 在可用元件間循環；`Space` 觸發焦點元件；`Enter`：焦點在按鈕/晶片時觸發它，否則等於「立即清理」。
 - **拖曳**：標題列空白處（`WM_NCHITTEST` → `HTCAPTION`）。
-- **即時存檔**：任何勾選、時間、範圍、僅預覽的變更都立刻寫入 `config.xml`；「儲存設定」另外把排程與開機啟動套用到 Windows。
+- **即時存檔**：任何勾選、時間、範圍、僅預覽的變更都立刻寫入 `browser_cleaner.xml`；「儲存設定」另外把排程與開機啟動套用到 Windows。
 - **清理執行**：在背景執行緒進行；GUI 以計時器重畫。進度回報由 `RunClean` 的 `ProgressFn` 傳回；`WM_APP+2` 通知完成，主執行緒再更新摘要、`RecentStats`、記錄檔、氣泡。
 - **單一執行個體**：重複啟動 → 對既有視窗送註冊訊息 `BrowserCleaner_ShowMe`，既有視窗顯示並取得前景（即使縮在系統匣）。
 - **`--tray`**：啟動後只建立系統匣圖示，不顯示視窗（開機啟動用）。
@@ -392,11 +393,11 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 
 ---
 
-## 6. 設定檔 config.xml
+## 6. 設定檔 browser_cleaner.xml
 
 ### 6.1 位置
 
-固定在 **exe 同一目錄**（`build\config.xml`）；`--config` 可覆寫。不存在時用預設值，GUI 結束或有變更時建立。寫入採「寫 `.tmp` → `MoveFileEx` 取代」。損毀（XML 錯誤、數值／列舉不合法、DTD、根節點錯誤）：CLI 結束代碼 3；GUI 用預設值並把原檔備份成 `config.xml.bad`。
+固定在 **exe 同一目錄，檔名與 exe 相同**（`build\browser_cleaner.xml`）；`--config` 可覆寫。不存在時用預設值，GUI 結束或有變更時建立。寫入採「寫 `.tmp` → `MoveFileEx` 取代」。損毀（XML 錯誤、數值／列舉不合法、DTD、根節點錯誤）：CLI 結束代碼 3；GUI 用預設值並把原檔備份成 `browser_cleaner.xml.bad`。
 
 ### 6.2 結構
 
@@ -429,7 +430,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 - 每次**真正清理**完成（GUI「立即清理」或 CLI `--run`）新增一筆：`time` = 完成時間（本地時間 ISO）、`bytes` = 釋放容量。
 - `--dry-run`／「僅預覽」不記錄。
 - 最多保留 30 筆（超過刪最舊）；圖上畫最後 7 或 14 筆（`ChartPoints`）。
-- 重置圖表：刪掉 `<Run>` 行或整個 `config.xml`。
+- 重置圖表：刪掉 `<Run>` 行或整個 `browser_cleaner.xml`。
 
 ---
 
@@ -469,7 +470,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 4. Chromium `Preferences` 以緊湊 JSON 為前提做文字編輯。
 5. GUI 為 Windows 子系統；`--tray` 為規格外增設。
 6. 最小化 = 縮到系統匣；✕ = 結束。
-7. `config.xml` 與 exe 同目錄（覆蓋原規格的「專案根目錄」）。
+7. `browser_cleaner.xml` 與 exe 同目錄（覆蓋原規格的「專案根目錄」）。
 
 待驗證：
 

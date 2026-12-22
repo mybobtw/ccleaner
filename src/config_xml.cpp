@@ -386,6 +386,8 @@ std::wstring DefaultConfigPath() {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
     std::wstring exe(buf, n);
-    size_t p = exe.find_last_of(L'\\');
-    return (p == std::wstring::npos ? std::wstring(L".") : exe.substr(0, p)) + L"\\config.xml";  // always beside the exe
+    size_t dot = exe.find_last_of(L'.');
+    size_t sep = exe.find_last_of(L'\\');
+    if (dot == std::wstring::npos || (sep != std::wstring::npos && dot < sep)) return exe + L".xml";
+    return exe.substr(0, dot) + L".xml";  // same folder, same base name as the exe
 }

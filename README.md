@@ -40,7 +40,7 @@ CLI：
 
 | 選項 | 說明 |
 | --- | --- |
-| `--run` | 依 `config.xml` 執行清理 |
+| `--run` | 依 `browser_cleaner.xml` 執行清理 |
 | `--list` | 列出目標瀏覽器、Profile 與清理項目 |
 | `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp` 或自訂名稱 |
 | `--config <path>` | 指定設定檔 |
@@ -64,4 +64,4 @@ echo %errorlevel%
 
 - [彙整文件：提示詞、UI 詳述、行為與建置](docs/all_in_one.md)
 - [規格、假設與待驗證項目](docs/spec.md)
-- [設定檔 config.xml](docs/config.md)
+- [設定檔 browser_cleaner.xml](docs/config.md)

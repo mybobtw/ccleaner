@@ -145,7 +145,7 @@ void PrintHelp() {
     row(L"--run", L"依設定檔執行清理 (CLI)");
     row(L"--list", L"列出目標瀏覽器與清理項目");
     row(L"--browser <id,...>", L"只處理指定目標 (edge,chrome,brave,opera,firefox,temp,自訂名稱)");
-    row(L"--config <path>", L"指定 config.xml 路徑");
+    row(L"--config <path>", L"指定設定檔 (.xml) 路徑");
     row(L"--no-kill", L"不關閉瀏覽器 (被鎖定的檔案會略過)");
     row(L"--dry-run", L"只統計，不刪除、不修改");
     row(L"--include-temp", L"強制清理使用者暫存檔 (%TEMP%)");

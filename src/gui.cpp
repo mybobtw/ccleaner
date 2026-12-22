@@ -348,7 +348,7 @@ void Activate(int id) {
             case W_CLOSE: PostMessageW(app.hwnd, WM_CLOSE, 0, 0); break;
         }
     }
-    if (id != W_CLOSE && id != W_SAVE) {  // every change is persisted to config.xml right away
+    if (id != W_CLOSE && id != W_SAVE) {  // every change is persisted to the .xml right away
         c.dryRun = app.dryRun;
         c.chartPoints = app.chartN;
         std::wstring e;

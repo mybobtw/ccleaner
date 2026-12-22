@@ -1,6 +1,6 @@
-# config.xml
+# browser_cleaner.xml
 
-預設路徑：與 exe 同一目錄的 `config.xml`（例如 `build\config.xml`）。可用 `--config` 覆寫。
+預設路徑：與 exe 同一目錄的 `browser_cleaner.xml`（例如 `build\browser_cleaner.xml`）。可用 `--config` 覆寫。
 檔案不存在時使用預設值；GUI 結束或儲存時才會建立。以 MSXML6 讀寫，編碼 UTF-8，寫入採「寫暫存檔 → 取代」。
 
 ```xml
@@ -39,4 +39,4 @@
 ```
 
 驗證規則：布林只接受 `true/false/1/0`；數值超出範圍會被夾住；格式錯誤、未知的 `type`、DTD、根節點不是 `BrowserCleaner` 一律視為異常
-（CLI 結束代碼 3；GUI 使用預設值並把原檔備份為 `config.xml.bad`）。未出現的節點沿用預設值。
+（CLI 結束代碼 3；GUI 使用預設值並把原檔備份為 `browser_cleaner.xml.bad`）。未出現的節點沿用預設值。

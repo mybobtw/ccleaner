@@ -68,5 +68,5 @@ enum class LoadResult { Ok, Missing, Invalid };
 Config DefaultConfig();
 LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err);
 bool SaveConfig(const std::wstring& path, const Config& cfg, std::wstring& err);
-// <exe dir>\config.xml
+// <exe dir>\<exe base name>.xml  (browser_cleaner.exe -> browser_cleaner.xml)
 std::wstring DefaultConfigPath();
