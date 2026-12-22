@@ -141,6 +141,9 @@ bool Parse(const Msx::IXMLDOMElementPtr& root, Config& c, std::wstring& err) {
     if (!geti(L"General/LogRetentionDays", 0, 3650, c.logRetentionDays)) return false;
     if (!getb(L"General/Autostart", c.autostart)) return false;
     if (!getb(L"General/KillBrowsers", c.killBrowsers)) return false;
+    if (!getb(L"General/DryRun", c.dryRun)) return false;
+    if (!geti(L"General/ChartPoints", 7, 14, c.chartPoints)) return false;
+    c.chartPoints = c.chartPoints <= 10 ? 7 : 14;
 
     Msx::IXMLDOMNodePtr sn = root->selectSingleNode(L"Schedule");
     if (sn) {
@@ -307,6 +310,8 @@ bool SaveConfig(const std::wstring& path, const Config& c, std::wstring& err) {
         w.Add(g, L"LogRetentionDays", 2, std::to_wstring(c.logRetentionDays).c_str());
         w.Add(g, L"Autostart", 2, B(c.autostart));
         w.Add(g, L"KillBrowsers", 2, B(c.killBrowsers));
+        w.Add(g, L"DryRun", 2, B(c.dryRun));
+        w.Add(g, L"ChartPoints", 2, std::to_wstring(c.chartPoints).c_str());
         w.Close(g, 1);
 
         Msx::IXMLDOMElementPtr s = w.Add(root, L"Schedule", 1);

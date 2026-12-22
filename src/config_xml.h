@@ -38,6 +38,8 @@ struct Config {
     int logRetentionDays = 30;
     bool autostart = false;
     bool killBrowsers = true;
+    bool dryRun = false;       // GUI "preview only" checkbox
+    int chartPoints = 14;      // GUI chart range: 7 or 14
     // Schedule
     bool schedEnabled = false;
     std::wstring schedType = L"daily";  // daily | weekly

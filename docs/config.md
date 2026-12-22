@@ -12,6 +12,8 @@
     <LogRetentionDays>30</LogRetentionDays>       <!-- logs\cleaner_YYYYMMDD.log 保留天數，0 = 不刪 -->
     <Autostart>false</Autostart>                  <!-- GUI 以登錄檔實際狀態為準 -->
     <KillBrowsers>true</KillBrowsers>             <!-- false = 等同永遠 --no-kill -->
+    <DryRun>false</DryRun>                        <!-- GUI「僅預覽」勾選狀態 -->
+    <ChartPoints>14</ChartPoints>                 <!-- GUI 折線圖範圍：7 或 14 -->
   </General>
   <Schedule enabled="false" type="daily" time="03:00" days="MON"/>  <!-- type: daily|weekly；days: MON..SUN 以逗號分隔 -->
   <Browsers>

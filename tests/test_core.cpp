@@ -127,7 +127,7 @@ static void TestConfig() {
     c.schedEnabled = true; c.schedType = L"weekly"; c.schedHour = 7; c.schedMin = 5; c.schedDays = L"MON,FRI";
     c.cookieWhitelist = {L"a.com", L"b.org"};
     c.minAgeHours = 6; c.excludes = {L"*.keep", L"x<&>y"}; c.sysPaths = {L"%TEMP%", L"C:\\Temp\\z"};
-    c.logRetentionDays = 9; c.autostart = true; c.killBrowsers = false;
+    c.logRetentionDays = 9; c.autostart = true; c.killBrowsers = false; c.dryRun = true; c.chartPoints = 7;
     CustomPath cp; cp.name = L"Vivaldi & Co"; cp.type = L"chromium"; cp.exe = L"vivaldi.exe"; cp.path = L"C:\\v\\User Data"; cp.enabled = false;
     c.customs.push_back(cp);
     c.stats = {{L"2026-12-01T10:00:00", 123}, {L"2026-12-02T10:00:00", 4567890123ull}};
@@ -137,7 +137,7 @@ static void TestConfig() {
     CHECK(l.ItemChecked(L"cookies") && !l.BrowserEnabled(L"opera") && l.BrowserEnabled(L"edge"));
     CHECK(l.schedEnabled && l.schedType == L"weekly" && l.schedHour == 7 && l.schedMin == 5 && l.schedDays == L"MON,FRI");
     CHECK(l.cookieWhitelist == c.cookieWhitelist && l.minAgeHours == 6 && l.excludes == c.excludes && l.sysPaths == c.sysPaths);
-    CHECK(l.logRetentionDays == 9 && l.autostart && !l.killBrowsers);
+    CHECK(l.logRetentionDays == 9 && l.autostart && !l.killBrowsers && l.dryRun && l.chartPoints == 7);
     CHECK(l.customs.size() == 1 && l.customs[0].name == cp.name && l.customs[0].path == cp.path && !l.customs[0].enabled);
     CHECK(l.stats.size() == 2 && l.stats[1].bytes == 4567890123ull);
 

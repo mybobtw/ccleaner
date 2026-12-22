@@ -345,6 +345,12 @@ void Activate(int id) {
             case W_CLOSE: PostMessageW(app.hwnd, WM_CLOSE, 0, 0); break;
         }
     }
+    if (id != W_CLOSE && id != W_SAVE) {  // every change is persisted to config.xml right away
+        c.dryRun = app.dryRun;
+        c.chartPoints = app.chartN;
+        std::wstring e;
+        if (!SaveConfig(app.cfgPath, c, e)) SetStatus(L"設定檔寫入失敗: " + e);
+    }
     Sync();
 }
 
@@ -834,6 +840,8 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
         SetStatus(L"就緒");
     }
     app.cfg.autostart = GetAutostart();
+    app.dryRun = app.cfg.dryRun;
+    app.chartN = app.cfg.chartPoints;
 
     app.famUi.reset(new G::FontFamily(theme::kUiFont));
     app.famMono.reset(new G::FontFamily(theme::kMonoFont));
