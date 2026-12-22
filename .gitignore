@@ -1,0 +1,18 @@
+# build output
+build/
+dist/
+out/
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.tmp
+*.log
+.vs/
+# secrets
+.env
+.env.*
+*.pfx
+*.key
+*.pem
+config.xml
