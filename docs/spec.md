@@ -1,0 +1,64 @@
+# 規格摘要、假設與待驗證項目
+
+## 規格來源
+
+由使用者提供的完整規格實作：MSVC C++17 / Win32 / GDI+ / x64、`/MT`、無數位簽章、禁用 PowerShell。
+目錄結構與規格相同，另加 `src/util.h`（共用小工具）、`tests/test_core.cpp`、`build.bat`、`docs/config.md`。
+`config.xml` 是執行時產生的使用者狀態，列入 `.gitignore`，格式見 [config.md](config.md)。
+
+## 清理項目與預設
+
+| id | 項目 | 預設 | Chromium 系 | Firefox |
+| --- | --- | --- | --- | --- |
+| metered | 計量暫存檔案 | 勾 | `GPUCache` `DawnCache` `DawnGraphiteCache` `DawnWebGPUCache`；根目錄 `ShaderCache` `GrShaderCache` `GraphiteDawnCache` | `shader-cache` `startupCache` `jumpListCache` |
+| history | 網際網路歷程記錄 | 勾 | `Visited Links` `Top Sites` `Shortcuts` `Network Action Predictor` `Favicons` `Archived History` 刪檔；`History` 內 urls/visits 等表清空 | `places.sqlite` 清 `moz_historyvisits`、未被書籤引用的 `moz_places` 等 |
+| cache | 網際網路快取 | 勾 | `Cache` `Code Cache` `Service Worker\CacheStorage` `Service Worker\ScriptCache` | `cache2` `OfflineCache` |
+| session | 工作階段 | 勾 | `Sessions` `Session Storage` `Current/Last Session/Tabs` | `sessionstore*` `sessionCheckpoints.json` |
+| siteprefs | 網站偏好設定 | 勾 | `Local Storage` `IndexedDB` `databases` `File System` | `content-prefs.sqlite` `webappsstore.sqlite` |
+| crash | 當機報告 | 勾 | 根目錄 `Crashpad\reports/pending/attachments` | `Crash Reports\pending/submitted` |
+| geoloc | 即時定位 | 勾 | `Preferences` 內 `"geolocation":{...}` 改為 `{}` | `permissions.sqlite` 的 `geo` 權限 |
+| downloads | 下載歷程記錄 | 勾 | `History` 的 downloads 相關表 | `places.sqlite` 下載註記、`downloads.json` |
+| lastdl | 最後下載位置 | 勾 | `Preferences` 的 `savefile.default_directory`、`selectfile.last_directory` | `prefs.js` 的 `browser.download.lastDir` |
+| compact | 精簡資料庫 | 勾 | 對已知 SQLite 檔 `VACUUM`（最後一步執行） | 對 `*.sqlite` 已知檔 `VACUUM` |
+| temp | 使用者暫存檔 | 勾 | `SystemPaths` 內路徑（預設 `%TEMP%`），保留根目錄 | 同左 |
+| passwords | 儲存的密碼 | 不勾 | `Login Data*` | `logins.json` `logins-backup.json` `signons.sqlite` |
+| forms | 儲存的表單資訊 | 不勾 | `Web Data` 的 autofill 表（不含信用卡） | `formhistory.sqlite` |
+| bookmarkbak | 書籤備份 | 不勾 | `Bookmarks.bak` | `bookmarkbackups` |
+| cookies | Cookie | 不勾 | `Network\Cookies`、`Cookies`，套用白名單 | `cookies.sqlite`，套用白名單 |
+
+## 行為
+
+- **關閉瀏覽器**：`WM_CLOSE` → 等 `GracefulTimeoutMs` → Toolhelp32 找到的剩餘程序 `TerminateProcess` → 等 `ForceTimeoutMs`。`--dry-run`、`--no-kill`、`KillBrowsers=false` 不關閉。
+- **SQLite**：用系統 `winsqlite3.dll`（執行期載入，不需 SQLite 標頭／函式庫）。先建立同目錄 `<db>.tmp` 備份 → 單一交易執行；表或欄位不存在 (`no such ...`) 的語句略過；其他錯誤 → 還原備份。成功後刪 `.tmp`、`-wal`、`-shm`。鎖定 → 略過並計入「略過」。
+- **刪除安全**：永不跟隨 junction／symlink；`%TEMP%` 類路徑若為磁碟根目錄、使用者目錄、Windows、Program Files、AppData 等一律拒絕；`minAgeHours` 以最後修改時間判斷；`Exclude` 命中的檔案或資料夾整個跳過。
+- **容量統計**：刪檔 = 檔案大小；SQLite = 操作前後檔案大小差（`compact` 之前的 DELETE 不縮檔，由 `VACUUM` 釋出）；JSON/prefs = 文字縮減量；`--dry-run` 只統計將刪除的檔案，不估算資料庫。
+- **單一執行個體**：Mutex `Local\BrowserCleaner_SingleInstance_Mutex`。GUI 重複啟動 → 喚醒既有視窗（含縮在系統匣的）；`--run` 重複 → 結束代碼 2。`--help`/`--list` 不受限。
+- **開機啟動**：`HKCU\...\Run\BrowserCleaner` = `"<exe>" --tray`。
+- **排程**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY|WEEKLY [/D MON,...] /ST HH:MM /F`；停用時先 `/Query` 再 `/Delete`。按「儲存設定」或結束程式（有未套用變更時）才會套用。
+- **記錄**：`logs\cleaner_YYYYMMDD.log`（與設定檔同層），依 `LogRetentionDays` 清除舊檔。
+
+## 假設
+
+1. 「計量暫存檔案」無標準定義，解讀為 GPU／著色器快取等可重建的暫存。
+2. `%TEMP%` 預設只刪 24 小時以上未修改者（`minAgeHours`），避免誤刪進行中的安裝／解壓。要全刪設 `0`。
+3. 「最後下載位置」只動 `savefile.default_directory` 與 `selectfile.last_directory`，不動使用者設定的 `download.default_directory`。
+4. Chromium `Preferences` 以 Chromium 的緊湊 JSON（無多餘空白）為前提做文字編輯；格式不符則不修改。
+5. Opera 的 Profile 就是 `Opera Stable` 目錄本身（含 `Preferences` 時視為 Profile）；快取目錄另列於 `%LOCALAPPDATA%`。
+6. GUI 為 `WINDOWS` 子系統；CLI 以 `AttachConsole(ATTACH_PARENT_PROCESS)` 輸出，重新導向時寫 UTF-8。cmd 不會等待 GUI 程式結束，需用 `start /wait`。
+7. 精簡資料庫不對 `Login Data` 執行 `VACUUM`（效益小、風險相對高）。
+8. 系統匣：最小化 = 縮到系統匣；X = 結束。氣泡通知在清理／預覽完成時顯示。
+9. 額外的 CLI 旗標 `--tray` 不在原規格，供開機啟動使用。
+
+## 已驗證（自動化／實測）
+
+- 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數。
+- CLI：`--help`、`--list`、錯誤參數（結束代碼 3）、`--dry-run` 對實機唯讀掃描、GUI 執行中 `--run` 回 2、第二個 GUI 回 0 並喚醒既有視窗。
+- GUI：截圖確認版面、勾選／按鈕互動、預覽流程（忙碌 → 摘要）、折線圖、關閉時存檔。
+
+## 待驗證
+
+- **對真實瀏覽器的實際刪除／修改**：尚未在真實 Profile 上執行（只做過 `--dry-run`）。Firefox `places.sqlite` 的直接 SQL 刪除、Chromium `Preferences` 編輯與 Cookie 白名單，建議先在測試 Profile 上驗證瀏覽器重啟後行為正常。
+- 排程（`schtasks`）與開機啟動的實際建立／刪除：只測過參數組裝，未在實機建立工作。
+- 多螢幕混合 DPI 拖曳（`WM_DPICHANGED` 重建快取）。
+- 無 `winsqlite3.dll` 的環境（Windows 10 1809 以前）：資料庫操作會報錯並略過，其餘照常。
+- Chromium 將來若更動 `History`/`Web Data`/`Cookies` 的結構，缺少的表會被略過，但新增的資料表不會被清到。
