@@ -63,7 +63,7 @@ ccleaner/
 | # | 提示 | 結果 |
 | --- | --- | --- |
 | 1 | 初始化資料夾 | `git init -b main`、`.gitignore`、`AGENTS.md`、`CLAUDE.md`，首個 commit |
-| 2 | （完整規格，見第 3 節） | 實作清理引擎、GUI、CLI、排程、設定檔與測試 |
+| 2 | （完整規格，見 2.2 節） | 實作清理引擎、GUI、CLI、排程、設定檔與測試 |
 | 3 | Gemini_Generated_Image_….jpeg，設成 tray icon and logo | `assets/logo.png`、`assets/icon.ico`，嵌入 exe |
 | 4 | 如果 PC 上，沒有安裝 firefox，程式也會出現？ | 說明原本固定列出五個瀏覽器 |
 | 5 | 灰色不可勾 | 未安裝的瀏覽器灰色、不可勾、加「(未安裝)」 |
