@@ -1,5 +1,7 @@
 # 瀏覽器與系統暫存清理工具 (browser_cleaner)
 
+<img src="assets/logo.png" alt="logo" width="128">
+
 Windows 原生工具（MSVC C++17 / Win32 / GDI+ / x64）。清理 Edge、Chrome、Brave、Opera、Firefox 與使用者 `%TEMP%`。
 GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 

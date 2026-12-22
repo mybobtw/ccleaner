@@ -93,7 +93,8 @@ struct App {
     Summary last;
     bool haveLast = false, lastDry = false;
     Tray tray;
-    HICON icon = nullptr;
+    HICON icon = nullptr, iconBig = nullptr;
+    std::unique_ptr<G::Bitmap> logo;
     UINT msgTaskbar = 0;
 };
 
@@ -409,7 +410,12 @@ void RenderBase() {
     g.DrawPath(&border, &cp);
 
     // title
-    Txt(g, L"瀏覽器與系統暫存清理工具", *app.fUiB, theme::Amber(), S(Lr(20, 0, 520, 48)));
+    if (app.logo) {
+        G::RectF lr = S(Lr(16, 10, 28, 28));
+        g.SetInterpolationMode(G::InterpolationModeHighQualityBicubic);
+        g.DrawImage(app.logo.get(), lr);
+    }
+    Txt(g, L"瀏覽器與系統暫存清理工具", *app.fUiB, theme::Amber(), S(Lr(54, 0, 480, 48)));
     G::Pen line(G::Color(24, 255, 255, 255), 1.0f);
     G::RectF t0 = S(Lr(0, 48, 0, 0));
     g.DrawLine(&line, card.X + 16 * k, t0.Y, card.GetRight() - 16 * k, t0.Y);
@@ -659,26 +665,35 @@ void Rebuild(UINT dpi) {
     app.dirty = true;
 }
 
-HICON MakeAppIcon() {
-    G::Bitmap bm(32, 32, PixelFormat32bppARGB);
-    G::Graphics g(&bm);
-    g.SetSmoothingMode(G::SmoothingModeAntiAlias);
-    g.SetTextRenderingHint(G::TextRenderingHintAntiAlias);
-    g.Clear(G::Color(0, 0, 0, 0));
-    G::GraphicsPath p;
-    RoundPath(p, G::RectF(1, 1, 30, 30), 8);
-    G::SolidBrush bg(theme::Amber());
-    g.FillPath(&bg, &p);
-    G::FontFamily ff(theme::kUiFont);
-    G::Font f(&ff, 20, G::FontStyleBold, G::UnitPixel);
-    G::StringFormat sf;
-    sf.SetAlignment(G::StringAlignmentCenter);
-    sf.SetLineAlignment(G::StringAlignmentCenter);
-    G::SolidBrush fg(theme::Navy());
-    g.DrawString(L"C", -1, &f, G::RectF(0, 0, 32, 32), &sf, &fg);
-    HICON h = nullptr;
-    bm.GetHICON(&h);
-    return h;
+HICON LoadAppIcon(HINSTANCE hi, int cx, int cy) {
+    return (HICON)LoadImageW(hi, MAKEINTRESOURCEW(1), IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR);
+}
+
+// Decodes the embedded logo.png (RCDATA 2) into a self-contained bitmap.
+void LoadLogo(HINSTANCE hi) {
+    HRSRC r = FindResourceW(hi, MAKEINTRESOURCEW(2), RT_RCDATA);
+    if (!r) return;
+    HGLOBAL g = LoadResource(hi, r);
+    const void* data = g ? LockResource(g) : nullptr;
+    DWORD n = SizeofResource(hi, r);
+    if (!data || !n) return;
+    HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, n);
+    if (!mem) return;
+    memcpy(GlobalLock(mem), data, n);
+    GlobalUnlock(mem);
+    IStream* st = nullptr;
+    if (SUCCEEDED(CreateStreamOnHGlobal(mem, TRUE, &st))) {
+        G::Bitmap src(st);
+        if (src.GetLastStatus() == G::Ok) {
+            app.logo.reset(new G::Bitmap((INT)src.GetWidth(), (INT)src.GetHeight(), PixelFormat32bppPARGB));
+            G::Graphics gg(app.logo.get());
+            gg.SetCompositingMode(G::CompositingModeSourceCopy);
+            gg.DrawImage(&src, 0, 0, (INT)src.GetWidth(), (INT)src.GetHeight());
+        }
+        st->Release();
+    } else {
+        GlobalFree(mem);
+    }
 }
 
 void CloseApp() {
@@ -816,7 +831,9 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
     app.famUi.reset(new G::FontFamily(theme::kUiFont));
     app.famMono.reset(new G::FontFamily(theme::kMonoFont));
     if (app.famMono->GetLastStatus() != G::Ok) app.famMono.reset(new G::FontFamily(theme::kMonoFallback));
-    app.icon = MakeAppIcon();
+    app.icon = LoadAppIcon(hInst, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+    app.iconBig = LoadAppIcon(hInst, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
+    LoadLogo(hInst);
     app.msgTaskbar = RegisterWindowMessageW(L"TaskbarCreated");
 
     WNDCLASSEXW wc = {};
@@ -824,7 +841,7 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = app.icon;
+    wc.hIcon = app.iconBig;
     wc.hIconSm = app.icon;
     wc.lpszClassName = kGuiClass;
     RegisterClassExW(&wc);
@@ -867,5 +884,7 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
         DeleteDC(app.mem);
     }
     if (app.icon) DestroyIcon(app.icon);
+    if (app.iconBig) DestroyIcon(app.iconBig);
+    app.logo.reset();
     return (int)msg.wParam;
 }

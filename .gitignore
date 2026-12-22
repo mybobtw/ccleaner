@@ -17,3 +17,4 @@ out/
 *.pem
 config.xml
 logs/
+assets/logo_source.jpeg
