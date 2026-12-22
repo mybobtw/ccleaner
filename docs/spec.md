@@ -20,6 +20,7 @@
 | downloads | 下載歷程記錄 | 勾 | `History` 的 downloads 相關表 | `places.sqlite` 下載註記、`downloads.json` |
 | lastdl | 最後下載位置 | 勾 | `Preferences` 的 `savefile.default_directory`、`selectfile.last_directory` | `prefs.js` 的 `browser.download.lastDir` |
 | compact | 精簡資料庫 | 勾 | 對已知 SQLite 檔 `VACUUM`（最後一步執行） | 對 `*.sqlite` 已知檔 `VACUUM` |
+| runmru | 「執行」歷史記錄 | 勾 | 與瀏覽器無關：刪除 `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\RunMRU` 的所有值（Win+R 對話框的下拉歷史，含 `MRUList`）；不動機碼本身 | 同左 |
 | temp | 使用者暫存檔 | 勾 | `SystemPaths` 內路徑（預設 `%TEMP%`），保留根目錄 | 同左 |
 | passwords | 儲存的密碼 | 不勾 | `Login Data*` | `logins.json` `logins-backup.json` `signons.sqlite` |
 | forms | 儲存的表單資訊 | 不勾 | `Web Data` 的 autofill 表（不含信用卡） | `formhistory.sqlite` |

@@ -49,6 +49,10 @@ std::string BuildCookieSql(const std::vector<std::wstring>& whitelist, bool fire
 std::vector<BrowserTarget> ResolveTargets(const Config& cfg);
 std::vector<std::wstring> EnumProfiles(const BrowserTarget& t);
 
+// Deletes every value of an HKCU registry key (default: the Win+R "Run" dialog history, RunMRU).
+// Returns how many values were (or, with dryRun, would be) removed; failed counts values that could not be deleted.
+int ClearRunMru(bool dryRun, int* failed = nullptr, const wchar_t* subKey = nullptr);
+
 Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log,
                  const std::atomic<bool>* cancel = nullptr, const ProgressFn& progress = nullptr);
 std::wstring SummaryLine(const Summary& s, bool dryRun);

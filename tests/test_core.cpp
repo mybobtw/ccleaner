@@ -207,7 +207,32 @@ static Config FixtureCfg(const std::wstring& ud, const std::wstring& tmpDir) {
     c.sysPaths = {tmpDir};  // never the real %TEMP%
     c.minAgeHours = 24;
     c.killBrowsers = false;
+    c.SetItem(L"runmru", false);  // never touch the real Run dialog history
     return c;
+}
+
+static void TestRunMru() {
+    // private key only; the real RunMRU is never touched
+    std::wstring sub = L"Software\\BrowserCleanerTest_" + std::to_wstring(GetCurrentProcessId());
+    HKEY k = nullptr;
+    CHECK(RegCreateKeyExW(HKEY_CURRENT_USER, sub.c_str(), 0, nullptr, 0, KEY_SET_VALUE | KEY_QUERY_VALUE, nullptr, &k, nullptr) == ERROR_SUCCESS);
+    const wchar_t* v = L"cmd\\1";
+    for (const wchar_t* n : {L"a", L"b", L"c", L"MRUList"})
+        RegSetValueExW(k, n, 0, REG_SZ, (const BYTE*)v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t)));
+    int failed = -1;
+    CHECK(ClearRunMru(true, &failed, sub.c_str()) == 4 && failed == 0);   // dry run counts, deletes nothing
+    DWORD cnt = 0;
+    RegQueryInfoKeyW(k, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cnt, nullptr, nullptr, nullptr, nullptr);
+    CHECK(cnt == 4);
+    CHECK(ClearRunMru(false, &failed, sub.c_str()) == 4 && failed == 0);
+    RegQueryInfoKeyW(k, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &cnt, nullptr, nullptr, nullptr, nullptr);
+    CHECK(cnt == 0);
+    CHECK(ClearRunMru(false, &failed, sub.c_str()) == 0);                 // already empty
+    CHECK(ClearRunMru(false, &failed, L"Software\\BrowserCleanerTest_missing_key") == 0);
+    RegCloseKey(k);
+    RegDeleteKeyW(HKEY_CURRENT_USER, sub.c_str());
+    Config d = DefaultConfig();
+    CHECK(d.ItemChecked(L"runmru"));
 }
 
 static void TestRunClean() {
@@ -400,6 +425,7 @@ int main(int argc, char** argv) {
     TestSql();
     TestProcess();
     TestSchtasks();
+    TestRunMru();
     TestRunClean();
     TestKill();
 

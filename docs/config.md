@@ -30,7 +30,7 @@
     <Exclude>*.lock</Exclude>                     <!-- 萬用字元 * ?，比對檔名或完整路徑 -->
   </SystemPaths>
   <Items>
-    <Item id="history" checked="true"/>           <!-- 15 個項目，見 docs/spec.md -->
+    <Item id="history" checked="true"/>           <!-- 16 個項目，見 docs/spec.md -->
   </Items>
   <RecentStats>
     <Run time="2026-12-22T10:00:00" bytes="123456"/>  <!-- 最近 30 次，折線圖用 -->

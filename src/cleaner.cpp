@@ -556,6 +556,29 @@ std::vector<std::wstring> EnumProfiles(const BrowserTarget& t) {
 
 // ---------------------------------------------------------------- main run
 
+int ClearRunMru(bool dryRun, int* failed, const wchar_t* subKey) {
+    if (failed) *failed = 0;
+    HKEY k = nullptr;
+    const wchar_t* path = subKey ? subKey : L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU";
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k) != ERROR_SUCCESS) return 0;
+    std::vector<std::wstring> names;
+    for (DWORD i = 0;; i++) {
+        wchar_t nm[256];
+        DWORD len = 256;
+        LONG r = RegEnumValueW(k, i, nm, &len, nullptr, nullptr, nullptr, nullptr);
+        if (r == ERROR_NO_MORE_ITEMS) break;
+        if (r == ERROR_SUCCESS) names.push_back(std::wstring(nm, len));
+    }
+    int n = 0;
+    for (auto& nm : names) {
+        if (dryRun) { n++; continue; }
+        if (RegDeleteValueW(k, nm.c_str()) == ERROR_SUCCESS) n++;
+        else if (failed) (*failed)++;
+    }
+    RegCloseKey(k);
+    return n;
+}
+
 int CountEntries(const std::wstring& dir) {
     int n = 0;
     WIN32_FIND_DATAW fd;
@@ -582,8 +605,13 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     else if (!opt.only.empty()) tempOn = InList(opt.only, L"temp");
     else tempOn = cfg.ItemChecked(L"temp");
 
+    bool mruOn;
+    if (!opt.only.empty()) mruOn = InList(opt.only, L"runmru");
+    else mruOn = cfg.ItemChecked(L"runmru");
+
+    auto browserItem = [](const wchar_t* id) { return wcscmp(id, L"temp") != 0 && wcscmp(id, L"runmru") != 0; };
     bool anyBrowserItem = false;
-    for (auto& d : kItemDefs) if (wcscmp(d.id, L"temp") != 0 && cfg.ItemChecked(d.id)) anyBrowserItem = true;
+    for (auto& d : kItemDefs) if (browserItem(d.id) && cfg.ItemChecked(d.id)) anyBrowserItem = true;
 
     std::vector<BrowserTarget> all = ResolveTargets(cfg);
     std::vector<BrowserTarget> sel;
@@ -598,7 +626,8 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     int total = 0, done = 0, lastPct = -1;
     for (size_t i = 0; i < sel.size(); i++)
         for (auto& d : kItemDefs)
-            if (wcscmp(d.id, L"temp") != 0 && cfg.ItemChecked(d.id)) total++;
+            if (browserItem(d.id) && cfg.ItemChecked(d.id)) total++;
+    if (mruOn) total++;
     if (tempOn)
         for (auto& raw : cfg.sysPaths) {
             std::wstring p = ExpandEnv(raw);
@@ -657,13 +686,25 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
         };
         for (auto& d : kItemDefs) {
             std::wstring id = d.id;
-            if (id == L"temp" || id == L"compact" || !cfg.ItemChecked(id)) continue;
+            if (!browserItem(d.id) || id == L"compact" || !cfg.ItemChecked(id)) continue;
             runItem(d.id);
         }
         if (cfg.ItemChecked(L"compact") && !Cancelled(c)) runItem(L"compact");
     }
 
-    // 3. user temp
+    // 3. Run dialog history (HKCU RunMRU)
+    if (mruOn && !Cancelled(c)) {
+        int failed = 0;
+        int n = ClearRunMru(opt.dryRun, &failed);
+        s.dbOps += (uint32_t)n;
+        s.failed += (uint32_t)failed;
+        done++;
+        report();
+        if (n || failed) Say(c, L"  " + tag + L"[執行] 歷史記錄: " + std::to_wstring(n) + L" 筆" +
+                                (failed ? L"，失敗 " + std::to_wstring(failed) : L""));
+    }
+
+    // 4. user temp
     if (tempOn && !Cancelled(c)) {
         uint64_t now;
         {

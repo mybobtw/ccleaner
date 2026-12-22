@@ -174,7 +174,7 @@ void PrintHelp() {
     row(L"(無參數)", L"啟動圖形介面");
     row(L"--run", L"依設定檔執行清理 (CLI)");
     row(L"--list", L"列出目標瀏覽器與清理項目");
-    row(L"--browser <id,...>", L"只處理指定目標 (edge,chrome,brave,opera,firefox,temp,自訂名稱)");
+    row(L"--browser <id,...>", L"只處理指定目標 (edge,chrome,brave,opera,firefox,temp,runmru,自訂名稱)");
     row(L"--config <path>", L"指定設定檔 (.xml) 路徑");
     row(L"--no-kill", L"不關閉瀏覽器 (被鎖定的檔案會略過)");
     row(L"--dry-run", L"只統計，不刪除、不修改");
@@ -201,6 +201,7 @@ void PrintList(const Config& cfg) {
         Out(Pad(t.id, 12) + Pad(t.label, 12) + Pad(t.enabled ? L"是" : L"否", 8) + Pad(present ? L"是" : L"否", 10) + state);
         if (present) for (auto& p : EnumProfiles(t)) Out(L"    " + p);
     }
+    Out(Pad(L"runmru", 12) + Pad(L"「執行」歷史記錄", 12) + Pad(cfg.ItemChecked(L"runmru") ? L"是" : L"否", 8));
     Out(Pad(L"temp", 12) + Pad(L"使用者暫存檔", 12) + Pad(cfg.ItemChecked(L"temp") ? L"是" : L"否", 8));
     Out(L"");
     Out(Pad(L"項目 ID", 14) + Pad(L"預設勾選", 10) + L"目前");
@@ -230,7 +231,7 @@ int RunCli(const Args& a) {
     // validate --browser ids
     std::vector<BrowserTarget> targets = ResolveTargets(cfg);
     for (auto& id : a.browsers) {
-        bool ok = id == L"temp";
+        bool ok = id == L"temp" || id == L"runmru";
         for (auto& t : targets) if (t.id == id) ok = true;
         if (!ok) { Out(L"錯誤: 未知的目標 ID: " + id); return kExitBadArgs; }
     }

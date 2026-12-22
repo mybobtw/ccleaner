@@ -11,7 +11,7 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 
 ## 功能
 
-- 15 個清理項目（歷程、快取、工作階段、Cookie、密碼、當機報告…），可個別勾選；預設值見 [spec](docs/spec.md)。
+- 16 個清理項目（歷程、快取、工作階段、Cookie、密碼、當機報告、「執行」(Win+R) 歷史記錄…），可個別勾選；預設值見 [spec](docs/spec.md)。
 - 多 Profile（Chromium 系 `Default`／`Profile *`、Firefox 全部）與自訂路徑；未安裝的瀏覽器灰色不可勾。
 - `%TEMP%` 清理可指定「暫存檔天數」（全部／1／3／7／14／30／60／90／180／365 天），預設全清。
 - 清理中顯示百分比進度（GUI 進度條、CLI 主控台進度條）。
@@ -67,7 +67,7 @@ CLI：
 | （無參數） | 啟動 GUI |
 | `--run` | 依 `browser_cleaner.xml` 執行清理 |
 | `--list` | 列出目標瀏覽器、Profile 與清理項目 |
-| `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp` 或自訂名稱 |
+| `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp,runmru` 或自訂名稱 |
 | `--config <path>` | 指定設定檔 |
 | `--no-kill` | 不關閉瀏覽器，被鎖定的檔案略過 |
 | `--dry-run` | 只統計，不刪除、不修改 |

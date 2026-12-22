@@ -41,7 +41,7 @@ constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kTimerMs = 60;  // throttle: at most ~16 redraws per second
 
 enum WId {
-    W_ITEM0 = 100,      // 15 items
+    W_ITEM0 = 100,      // 16 items
     W_BROWSER0 = 200,   // 5 browsers
     W_SCHED_EN = 300, W_SCHED_TYPE, W_TIMELBL, W_HOUR_DN, W_HOURTXT, W_HOUR_UP, W_COLON, W_MIN_DN, W_MINTXT, W_MIN_UP,
     W_DAY0 = 320,       // 7 weekdays
@@ -185,13 +185,13 @@ void BuildWidgets() {
         int col = i < 8 ? 0 : 1, row = i < 8 ? i : i - 8;
         AddW(W_ITEM0 + i, WT::Check, Lr(20.f + col * 200, 84.f + row * 28, 196, 28), kItemDefs[i].label);
     }
-    AddW(W_AGELBL, WT::Label, Lr(224, 280, 76, 28), L"暫存檔天數");
-    AddW(W_AGE_DN, WT::Button, Lr(302, 280, 24, 28), L"-", 2);
-    AddW(W_AGETXT, WT::Label, Lr(330, 280, 52, 28), L"全部");
-    AddW(W_AGE_UP, WT::Button, Lr(384, 280, 24, 28), L"+", 2);
-    AddW(W_ALL, WT::Button, Lr(20, 326, 92, 30), L"全選", 2);
-    AddW(W_NONE, WT::Button, Lr(120, 326, 92, 30), L"全不選", 2);
-    AddW(W_DEFAULT, WT::Button, Lr(220, 326, 92, 30), L"預設值", 2);
+    AddW(W_AGELBL, WT::Label, Lr(224, 312, 76, 28), L"暫存檔天數");
+    AddW(W_AGE_DN, WT::Button, Lr(302, 312, 24, 28), L"-", 2);
+    AddW(W_AGETXT, WT::Label, Lr(330, 312, 52, 28), L"全部");
+    AddW(W_AGE_UP, WT::Button, Lr(384, 312, 24, 28), L"+", 2);
+    AddW(W_ALL, WT::Button, Lr(20, 350, 92, 30), L"全選", 2);
+    AddW(W_NONE, WT::Button, Lr(120, 350, 92, 30), L"全不選", 2);
+    AddW(W_DEFAULT, WT::Button, Lr(220, 350, 92, 30), L"預設值", 2);
     for (int i = 0; i < kBrowserCount; i++)
         AddW(W_BROWSER0 + i, WT::Check, Lr(440, 84.f + i * 28, 150, 28), kBrowserDefs[i].label);
     AddW(W_SCHED_EN, WT::Check, Lr(440, 262, 110, 28), L"啟用排程");

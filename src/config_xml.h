@@ -9,7 +9,7 @@ struct ItemDef {
     const wchar_t* label;
     bool defChecked;
 };
-constexpr int kItemCount = 15;
+constexpr int kItemCount = 16;
 extern const ItemDef kItemDefs[kItemCount];
 
 struct BrowserDef {
