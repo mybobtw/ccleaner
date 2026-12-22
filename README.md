@@ -95,6 +95,7 @@ echo %errorlevel%
 ## 文件
 
 - [彙整文件：提示詞、UI 詳述、行為與建置](docs/all_in_one.md)
+- [提示詞紀錄](docs/prompts.md)
 - [規格、假設與待驗證項目](docs/spec.md)
 - [設定檔 browser_cleaner.xml](docs/config.md)
 - [數位簽章](docs/signing.md)
