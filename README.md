@@ -7,6 +7,19 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 
 - 作者：嘸用
 - GitHub：https://github.com/mybobtw
+- 下載：[Releases](https://github.com/mybobtw/ccleaner/releases)（已用自簽憑證簽署，Windows 不會視為受信任）
+
+## 功能
+
+- 15 個清理項目（歷程、快取、工作階段、Cookie、密碼、當機報告…），可個別勾選；預設值見 [spec](docs/spec.md)。
+- 多 Profile（Chromium 系 `Default`／`Profile *`、Firefox 全部）與自訂路徑；未安裝的瀏覽器灰色不可勾。
+- `%TEMP%` 清理可指定「暫存檔天數」（全部／1／3／7／14／30／60／90／180／365 天），預設全清。
+- 清理中顯示百分比進度（GUI 進度條、CLI 主控台進度條）。
+- 僅預覽（dry-run）、Cookie 白名單、SQLite 安全操作（先備份，失敗自動還原）。
+- 每日／每週排程（Windows 工作排程器）與開機自動啟動（系統匣）。
+- 近期清理量折線圖（近 7／14 次）。
+- 所有設定自動存入與 exe 同名的 `browser_cleaner.xml`（同目錄）。
+- exe 內含版本資訊：檔案版本為建置時間 `YYYYMMDD_HHMMSS`。
 
 ## 建置
 
@@ -16,7 +29,7 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 build.bat
 ```
 
-輸出：`build\browser_cleaner.exe`。`build.bat` 會自動用 `vswhere` 找 MSVC；若已在 x64 Native Tools 命令提示字元，可直接：
+輸出：`build\browser_cleaner.exe`。可選簽署：先設定環境變數 `SIGN_SHA1=<憑證指紋>` 再執行，見 [signing](docs/signing.md)。`build.bat` 會自動用 `vswhere` 找 MSVC；若已在 x64 Native Tools 命令提示字元，可直接：
 
 ```bat
 cl /nologo /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE ^
@@ -40,6 +53,7 @@ CLI：
 
 | 選項 | 說明 |
 | --- | --- |
+| （無參數） | 啟動 GUI |
 | `--run` | 依 `browser_cleaner.xml` 執行清理 |
 | `--list` | 列出目標瀏覽器、Profile 與清理項目 |
 | `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp` 或自訂名稱 |
@@ -51,6 +65,12 @@ CLI：
 | `--quiet` | 不印逐行記錄，只留進度條與摘要行（重新導向時進度條不輸出） |
 | `--tray` | GUI 啟動後直接縮到系統匣（開機啟動用） |
 | `--help` | 說明 |
+
+範例：
+
+```bat
+start /wait "" browser_cleaner.exe --run --quiet --browser temp --temp-days 7
+```
 
 結束代碼：`0` 成功、`1` 部分失敗、`2` 重複執行、`3` 參數或 XML 異常。
 
@@ -66,6 +86,7 @@ echo %errorlevel%
 - [彙整文件：提示詞、UI 詳述、行為與建置](docs/all_in_one.md)
 - [規格、假設與待驗證項目](docs/spec.md)
 - [設定檔 browser_cleaner.xml](docs/config.md)
+- [數位簽章](docs/signing.md)
 
 ## 授權
 
