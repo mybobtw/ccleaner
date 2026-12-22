@@ -42,6 +42,12 @@ if not defined SIGNTOOL goto fail
 if errorlevel 1 goto fail
 echo Signed: %OUT%
 :nosign
+set "SHA="
+for /f "skip=1 tokens=*" %%h in ('certutil -hashfile "%OUT%" SHA256') do if not defined SHA set "SHA=%%h"
+for %%f in ("%OUT%") do set "SHANAME=%%~nxf"
+set "SHA=%SHA: =%"
+>"%OUT%.sha256" echo %SHA% *%SHANAME%
+echo SHA-256: %SHA%
 echo OK: %OUT%
 exit /b 0
 :runtest

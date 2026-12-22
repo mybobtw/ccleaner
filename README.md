@@ -21,6 +21,17 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 - 所有設定自動存入與 exe 同名的 `browser_cleaner.xml`（同目錄）。
 - exe 內含版本資訊：檔案版本為建置時間 `YYYYMMDD_HHMMSS`。
 
+## 驗證下載
+
+Release 附有 `browser_cleaner.exe.sha256`。下載兩個檔案放同一資料夾後比對：
+
+```bat
+certutil -hashfile browser_cleaner.exe SHA256
+type browser_cleaner.exe.sha256
+```
+
+兩者的雜湊值必須相同。
+
 ## 建置
 
 需要 Visual Studio Build Tools（C++ x64 工具集）與 Windows SDK。
@@ -29,7 +40,7 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 build.bat
 ```
 
-輸出：`build\browser_cleaner.exe`。可選簽署：先設定環境變數 `SIGN_SHA1=<憑證指紋>` 再執行，見 [signing](docs/signing.md)。`build.bat` 會自動用 `vswhere` 找 MSVC；若已在 x64 Native Tools 命令提示字元，可直接：
+輸出：`build\browser_cleaner.exe` 與雜湊檔 `build\browser_cleaner.exe.sha256`（SHA-256，格式同 `sha256sum`）。可選簽署：先設定環境變數 `SIGN_SHA1=<憑證指紋>` 再執行，見 [signing](docs/signing.md)。`build.bat` 會自動用 `vswhere` 找 MSVC；若已在 x64 Native Tools 命令提示字元，可直接：
 
 ```bat
 cl /nologo /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE ^
