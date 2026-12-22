@@ -119,6 +119,9 @@ static void TestConfig() {
     CHECK(d.ItemChecked(L"history") && d.ItemChecked(L"temp") && d.ItemChecked(L"compact"));
     CHECK(!d.ItemChecked(L"passwords") && !d.ItemChecked(L"forms") && !d.ItemChecked(L"bookmarkbak") && !d.ItemChecked(L"cookies"));
     CHECK(d.gracefulTimeoutMs == 3000 && d.forceTimeoutMs == 5000 && d.minAgeHours == 0);
+    CHECK(StepAgeDays(0, 1) == 1 && StepAgeDays(1, 1) == 3 && StepAgeDays(30, 1) == 60 && StepAgeDays(365, 1) == 365);
+    CHECK(StepAgeDays(365, -1) == 180 && StepAgeDays(3, -1) == 1 && StepAgeDays(1, -1) == 0 && StepAgeDays(0, -1) == 0);
+    CHECK(StepAgeDays(5, 1) == 7 && StepAgeDays(5, -1) == 3);
 
     std::wstring f = g_root + L"\\cfg.xml", err;
     Config c = DefaultConfig();

@@ -70,3 +70,6 @@ LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err);
 bool SaveConfig(const std::wstring& path, const Config& cfg, std::wstring& err);
 // <exe dir>\<exe base name>.xml  (browser_cleaner.exe -> browser_cleaner.xml)
 std::wstring DefaultConfigPath();
+
+// Temp-file age picker: steps through 0 (all), 1, 3, 7, 14, 30, 60, 90, 180, 365 days. dir = +1 / -1.
+int StepAgeDays(int days, int dir);

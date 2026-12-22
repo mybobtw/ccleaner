@@ -40,7 +40,7 @@
 ## 假設
 
 1. 「計量暫存檔案」無標準定義，解讀為 GPU／著色器快取等可重建的暫存。
-2. `%TEMP%` 預設（`minAgeHours="0"`）清除所有可刪除的檔案，被其他程式鎖定的會略過。若要保留最近的檔案（避免誤刪進行中的安裝／解壓），把 `minAgeHours` 設成 24 之類的值。
+2. `%TEMP%` 預設（`minAgeHours="0"`）清除所有可刪除的檔案，被其他程式鎖定的會略過。若要保留最近的檔案（避免誤刪進行中的安裝／解壓），把 `minAgeHours` 設成 24 之類的值（GUI「暫存檔天數」可直接選 `全部／1／3／7／14／30／60／90／180／365` 天，存成 天 × 24）。
 3. 「最後下載位置」只動 `savefile.default_directory` 與 `selectfile.last_directory`，不動使用者設定的 `download.default_directory`。
 4. Chromium `Preferences` 以 Chromium 的緊湊 JSON（無多餘空白）為前提做文字編輯；格式不符則不修改。
 5. Opera 的 Profile 就是 `Opera Stable` 目錄本身（含 `Preferences` 時視為 Profile）；快取目錄另列於 `%LOCALAPPDATA%`。

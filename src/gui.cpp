@@ -50,6 +50,7 @@ enum WId {
     W_CLEAN = 360, W_SAVE,
     W_RANGE = 370,
     W_MINI = 380, W_CLOSE,
+    W_AGELBL = 390, W_AGE_DN, W_AGETXT, W_AGE_UP,
 };
 
 enum class WT { Check, Button, Chip, TitleBtn, Label };
@@ -184,6 +185,10 @@ void BuildWidgets() {
         int col = i < 8 ? 0 : 1, row = i < 8 ? i : i - 8;
         AddW(W_ITEM0 + i, WT::Check, Lr(20.f + col * 200, 84.f + row * 28, 196, 28), kItemDefs[i].label);
     }
+    AddW(W_AGELBL, WT::Label, Lr(224, 280, 76, 28), L"暫存檔天數");
+    AddW(W_AGE_DN, WT::Button, Lr(302, 280, 24, 28), L"-", 2);
+    AddW(W_AGETXT, WT::Label, Lr(330, 280, 52, 28), L"全部");
+    AddW(W_AGE_UP, WT::Button, Lr(384, 280, 24, 28), L"+", 2);
     AddW(W_ALL, WT::Button, Lr(20, 326, 92, 30), L"全選", 2);
     AddW(W_NONE, WT::Button, Lr(120, 326, 92, 30), L"全不選", 2);
     AddW(W_DEFAULT, WT::Button, Lr(220, 326, 92, 30), L"預設值", 2);
@@ -228,6 +233,12 @@ void Sync() {
     W(W_HOURTXT)->text = b;
     swprintf(b, 8, L"%02d", app.cfg.schedMin);
     W(W_MINTXT)->text = b;
+    {
+        int days = (app.cfg.minAgeHours + 23) / 24;
+        W(W_AGETXT)->text = days == 0 ? std::wstring(L"全部") : std::to_wstring(days) + L" 天";
+        bool on = app.cfg.ItemChecked(L"temp");  // only meaningful when temp cleaning is ticked
+        W(W_AGE_DN)->enabled = W(W_AGE_UP)->enabled = on;
+    }
     W(W_AUTOSTART)->checked = app.cfg.autostart;
     W(W_DRYRUN)->checked = app.dryRun;
     W(W_RANGE)->text = L"近 " + std::to_wstring(app.chartN) + L" 次";
@@ -336,6 +347,8 @@ void Activate(int id) {
             case W_HOUR_UP: c.schedHour = (c.schedHour + 1) % 24; app.settingsDirty = true; break;
             case W_MIN_DN: c.schedMin = (c.schedMin + 55) % 60; app.settingsDirty = true; break;
             case W_MIN_UP: c.schedMin = (c.schedMin + 5) % 60; app.settingsDirty = true; break;
+            case W_AGE_DN: c.minAgeHours = StepAgeDays((c.minAgeHours + 23) / 24, -1) * 24; break;
+            case W_AGE_UP: c.minAgeHours = StepAgeDays((c.minAgeHours + 23) / 24, +1) * 24; break;
             case W_AUTOSTART: c.autostart = !c.autostart; app.settingsDirty = true; break;
             case W_DRYRUN: app.dryRun = !app.dryRun; break;
             case W_ALL: for (auto& d : kItemDefs) c.SetItem(d.id, true); break;
@@ -494,7 +507,7 @@ void DrawWidget(G::Graphics& g, int idx) {
             break;
         }
         case WT::Label:
-            Txt(g, w.text, w.id == W_TIMELBL ? *app.fUi : *app.fMono, theme::Text2(), r,
+            Txt(g, w.text, (w.id == W_TIMELBL || w.id == W_AGELBL || w.id == W_AGETXT) ? *app.fUi : *app.fMono, theme::Text2(), r,
                 w.id == W_COLON ? G::StringAlignmentCenter : G::StringAlignmentNear);
             break;
         case WT::TitleBtn: {

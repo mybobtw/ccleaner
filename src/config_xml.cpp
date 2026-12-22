@@ -391,3 +391,14 @@ std::wstring DefaultConfigPath() {
     if (dot == std::wstring::npos || (sep != std::wstring::npos && dot < sep)) return exe + L".xml";
     return exe.substr(0, dot) + L".xml";  // same folder, same base name as the exe
 }
+
+int StepAgeDays(int days, int dir) {
+    static const int kSteps[] = {0, 1, 3, 7, 14, 30, 60, 90, 180, 365};
+    const int n = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
+    if (dir > 0) {
+        for (int i = 0; i < n; i++) if (kSteps[i] > days) return kSteps[i];
+        return kSteps[n - 1];
+    }
+    for (int i = n - 1; i >= 0; i--) if (kSteps[i] < days) return kSteps[i];
+    return 0;
+}
