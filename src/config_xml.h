@@ -1,0 +1,70 @@
+#pragma once
+// config_xml.h - config model + MSXML6 read/write.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct ItemDef {
+    const wchar_t* id;
+    const wchar_t* label;
+    bool defChecked;
+};
+constexpr int kItemCount = 15;
+extern const ItemDef kItemDefs[kItemCount];
+
+struct BrowserDef {
+    const wchar_t* id;
+    const wchar_t* label;
+    const wchar_t* exe;
+    bool firefox;
+    const wchar_t* root;   // env-var path template
+    const wchar_t* root2;  // optional second root (e.g. local cache dir), may be nullptr
+};
+constexpr int kBrowserCount = 5;
+extern const BrowserDef kBrowserDefs[kBrowserCount];
+
+struct ItemCfg { std::wstring id; bool checked; };
+struct BrowserCfg { std::wstring id; bool enabled; };
+struct CustomPath {
+    std::wstring name, type, exe, path;  // type: chromium | firefox
+    bool enabled = true;
+};
+struct StatRec { std::wstring time; uint64_t bytes; };
+
+struct Config {
+    // General
+    int gracefulTimeoutMs = 3000;
+    int forceTimeoutMs = 5000;
+    int logRetentionDays = 30;
+    bool autostart = false;
+    bool killBrowsers = true;
+    // Schedule
+    bool schedEnabled = false;
+    std::wstring schedType = L"daily";  // daily | weekly
+    int schedHour = 3, schedMin = 0;
+    std::wstring schedDays = L"MON";    // comma list, weekly only
+    // Targets
+    std::vector<BrowserCfg> browsers;
+    std::vector<CustomPath> customs;
+    std::vector<std::wstring> cookieWhitelist;
+    // System paths
+    int minAgeHours = 24;
+    std::vector<std::wstring> sysPaths;
+    std::vector<std::wstring> excludes;
+    // Items + stats
+    std::vector<ItemCfg> items;
+    std::vector<StatRec> stats;
+
+    bool ItemChecked(const std::wstring& id) const;
+    void SetItem(const std::wstring& id, bool v);
+    bool BrowserEnabled(const std::wstring& id) const;
+    void SetBrowser(const std::wstring& id, bool v);
+};
+
+enum class LoadResult { Ok, Missing, Invalid };
+
+Config DefaultConfig();
+LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err);
+bool SaveConfig(const std::wstring& path, const Config& cfg, std::wstring& err);
+// exe dir (or parent when exe dir is "build") + config.xml
+std::wstring DefaultConfigPath();
