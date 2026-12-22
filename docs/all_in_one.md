@@ -34,7 +34,7 @@
 ccleaner/
 ├── README.md  AGENTS.md  CLAUDE.md  build.bat  .gitignore
 ├── assets/        icon.ico  logo.png  logo_source.jpeg(不進版控)
-├── certs/         browser_cleaner_selfsigned.cer（公開憑證）
+├── certs/         browser_cleaner_selfsigned.cer（本機公開憑證，不進版控）
 ├── docs/          all_in_one.md  spec.md  config.md  signing.md
 ├── src/           main  gui  ui_theme  tray  cleaner  process  sqlite_helper  scheduler  config_xml  util  app.rc
 ├── tests/         test_core.cpp

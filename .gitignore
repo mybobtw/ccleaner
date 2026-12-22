@@ -19,3 +19,7 @@ config.xml
 browser_cleaner.xml
 logs/
 assets/logo_source.jpeg
+
+# certificates
+*.cer
+certs/

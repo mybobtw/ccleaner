@@ -13,7 +13,7 @@ build.bat
 - 主體：`CN=Browser Cleaner (self-signed)`，自簽，RSA 3072 / SHA-256，用途為程式碼簽署，效期 5 年。
 - 指紋 (SHA-1)：`0EC8FB2AB6D15CCF570454BFF1DAB68746EF5EAD`
 - 私密金鑰存在建置電腦的 `CurrentUser\My`，不可匯出，**不得**放進版控。
-- 公開憑證：[certs/browser_cleaner_selfsigned.cer](../certs/browser_cleaner_selfsigned.cer)。
+- 公開憑證：只存在建置電腦的 `certs\browser_cleaner_selfsigned.cer`，已列入 `.gitignore`，不上傳 GitHub。
 
 ## 限制
 
