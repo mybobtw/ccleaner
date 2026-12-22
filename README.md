@@ -62,5 +62,6 @@ echo %errorlevel%
 
 ## 文件
 
+- [彙整文件：提示詞、UI 詳述、行為與建置](docs/all_in_one.md)
 - [規格、假設與待驗證項目](docs/spec.md)
 - [設定檔 config.xml](docs/config.md)
