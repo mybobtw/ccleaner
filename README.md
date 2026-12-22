@@ -66,3 +66,7 @@ echo %errorlevel%
 - [彙整文件：提示詞、UI 詳述、行為與建置](docs/all_in_one.md)
 - [規格、假設與待驗證項目](docs/spec.md)
 - [設定檔 browser_cleaner.xml](docs/config.md)
+
+## 授權
+
+[MIT License](license)，作者：嘸用。
