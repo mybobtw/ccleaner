@@ -66,6 +66,27 @@ void Out(const std::wstring& s) {
     }
 }
 
+// Live progress bar on the current console line (only when stdout is a console, never when redirected).
+bool g_barShown = false;
+void WriteRaw(const std::wstring& s) {
+    DWORD n;
+    WriteConsoleW(g_out, s.data(), (DWORD)s.size(), &n, nullptr);
+}
+void ClearBar() {
+    if (!g_console || !g_barShown) return;
+    WriteRaw(L"\r" + std::wstring(48, L' ') + L"\r");
+    g_barShown = false;
+}
+void DrawBar(int pct) {
+    if (!g_console || !g_out) return;
+    const int W = 30;
+    int f = pct * W / 100;
+    wchar_t tail[16];
+    swprintf(tail, 16, L"] %3d%%", pct);
+    WriteRaw(L"\r[" + std::wstring(f, L'#') + std::wstring(W - f, L'-') + tail);
+    g_barShown = true;
+}
+
 // ---------------------------------------------------------------- args
 struct Args {
     bool run = false, list = false, help = false, noKill = false, dry = false;
@@ -211,10 +232,13 @@ int RunCli(const Args& a) {
         if (a.quiet) return;
         wchar_t pre[16];
         swprintf(pre, 16, L"[%3d%%] ", pct);
+        ClearBar();
         Out(pre + m);
+        DrawBar(pct);
     };
-    ProgressFn prog = [&](int p) { pct = p; };
+    ProgressFn prog = [&](int p) { pct = p; DrawBar(p); };
     Summary s = RunClean(cfg, o, log, nullptr, prog);
+    ClearBar();
     std::wstring line = SummaryLine(s, a.dry);
     Out(line);
     WriteRunLog(path, line, cfg.logRetentionDays);
