@@ -23,7 +23,11 @@ set "CORE=src\config_xml.cpp src\cleaner.cpp src\process.cpp src\sqlite_helper.c
 if /i "%~1"=="test" goto runtest
 tasklist /fi "imagename eq browser_cleaner.exe" 2>nul | "%SystemRoot%\System32\find.exe" /i "browser_cleaner.exe" >nul
 if not errorlevel 1 if "%OUT%"=="build\browser_cleaner.exe" echo [error] browser_cleaner.exe is running. Exit it first, then rebuild.& exit /b 1
-rc /nologo /fo build\obj\app.res src\app.rc
+cl /nologo /EHsc /Fo:build\obj\ /Fe:build\obj\genver.exe tools\genver.cpp >nul
+if errorlevel 1 goto fail
+build\obj\genver.exe build\obj\version.h
+if errorlevel 1 goto fail
+rc /nologo /c65001 /fo build\obj\app.res src\app.rc
 if errorlevel 1 goto fail
 cl %CF% /Fo:build\obj\ /Fe:%OUT% src\main.cpp src\gui.cpp src\tray.cpp src\scheduler.cpp %CORE% build\obj\app.res /link /SUBSYSTEM:WINDOWS /MACHINE:X64 user32.lib gdi32.lib gdiplus.lib shell32.lib ole32.lib oleaut32.lib advapi32.lib
 if errorlevel 1 goto fail

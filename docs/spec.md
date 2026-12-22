@@ -62,3 +62,17 @@
 - 多螢幕混合 DPI 拖曳（`WM_DPICHANGED` 重建快取）。
 - 無 `winsqlite3.dll` 的環境（Windows 10 1809 以前）：資料庫操作會報錯並略過，其餘照常。
 - Chromium 將來若更動 `History`/`Web Data`/`Cookies` 的結構，缺少的表會被略過，但新增的資料表不會被清到。
+
+## 檔案版本資訊
+
+每次 `build.bat` 建置時，由 `tools\genver.cpp` 依本機時間產生 `build\obj\version.h`，`src\app.rc` 以它填入 exe 的版本資源：
+
+| 欄位 | 值 |
+| --- | --- |
+| 檔案版本／產品版本（字串） | `YYYYMMDD_HHMMSS`，例如 `20261222_112602` |
+| 檔案版本（數值） | `YYYY.MMDD.HHMM.SS`（每段上限 65535） |
+| 產品名稱 | `Browser Cleaner` |
+| 檔案描述 | 瀏覽器與系統暫存清理工具 |
+| 著作權 | 作者：嘸用 https://github.com/mybobtw |
+
+檢視：檔案總管 → 內容 → 詳細資料。
