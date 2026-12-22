@@ -3,6 +3,7 @@
 #include "config_xml.h"
 #include "scheduler.h"
 #include "tray.h"
+#include "util.h"
 #include "ui_theme.h"
 #include <windowsx.h>
 #include <algorithm>
@@ -96,6 +97,7 @@ struct App {
     HICON icon = nullptr, iconBig = nullptr;
     std::unique_ptr<G::Bitmap> logo;
     UINT msgTaskbar = 0;
+    bool installed[kBrowserCount] = {};
 };
 
 App app;
@@ -206,7 +208,12 @@ void BuildWidgets() {
 
 void Sync() {
     for (int i = 0; i < kItemCount; i++) W(W_ITEM0 + i)->checked = app.cfg.ItemChecked(kItemDefs[i].id);
-    for (int i = 0; i < kBrowserCount; i++) W(W_BROWSER0 + i)->checked = app.cfg.BrowserEnabled(kBrowserDefs[i].id);
+    for (int i = 0; i < kBrowserCount; i++) {
+        Widget* b = W(W_BROWSER0 + i);
+        b->enabled = app.installed[i];  // not installed => greyed out, cannot be ticked
+        b->checked = app.installed[i] && app.cfg.BrowserEnabled(kBrowserDefs[i].id);
+        b->text = std::wstring(kBrowserDefs[i].label) + (app.installed[i] ? L"" : L" (未安裝)");
+    }
     bool weekly = app.cfg.schedType == L"weekly";
     W(W_SCHED_EN)->checked = app.cfg.schedEnabled;
     W(W_SCHED_TYPE)->text = weekly ? L"每週" : L"每日";
@@ -859,6 +866,11 @@ int RunGui(HINSTANCE hInst, const std::wstring& configPath, bool startHidden) {
     if (real == 0) real = dpi;
     Rebuild(real);
     if (real != dpi) SetWindowPos(app.hwnd, nullptr, x, y, app.pw, app.ph, SWP_NOZORDER | SWP_NOACTIVATE);
+    {
+        std::vector<BrowserTarget> ts = ResolveTargets(app.cfg);  // first kBrowserCount entries are the built-ins
+        for (int i = 0; i < kBrowserCount && i < (int)ts.size(); i++)
+            for (auto& r : ts[i].roots) if (IsDirW(r)) app.installed[i] = true;
+    }
     BuildWidgets();
     Sync();
     app.tray.Add(app.hwnd, app.icon, L"瀏覽器與系統暫存清理工具");
