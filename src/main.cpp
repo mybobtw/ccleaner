@@ -21,9 +21,10 @@ constexpr int kExitOk = 0, kExitPartial = 1, kExitRunning = 2, kExitBadArgs = 3;
 // ---------------------------------------------------------------- console output
 HANDLE g_out = nullptr;
 bool g_console = false;
+bool g_attached = false;  // attached to the parent cmd/terminal window
 
 void InitConsole() {
-    AttachConsole(ATTACH_PARENT_PROCESS);
+    g_attached = AttachConsole(ATTACH_PARENT_PROCESS) != FALSE;
     g_out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (!g_out || g_out == INVALID_HANDLE_VALUE) {
         g_out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -32,6 +33,26 @@ void InitConsole() {
     DWORD mode;
     g_console = g_out && GetConsoleMode(g_out, &mode);
     SetConsoleOutputCP(CP_UTF8);
+}
+
+// A GUI-subsystem exe does not make cmd wait, so the prompt is already printed when our output
+// arrives. Feed one Enter to the parent console so it prints a fresh prompt below the output.
+void FinishConsole() {
+    if (!g_attached || !g_console) return;
+    HANDLE in = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (in == INVALID_HANDLE_VALUE) return;
+    INPUT_RECORD r[2] = {};
+    for (int i = 0; i < 2; i++) {
+        r[i].EventType = KEY_EVENT;
+        r[i].Event.KeyEvent.bKeyDown = i == 0;
+        r[i].Event.KeyEvent.wRepeatCount = 1;
+        r[i].Event.KeyEvent.wVirtualKeyCode = VK_RETURN;
+        r[i].Event.KeyEvent.wVirtualScanCode = (WORD)MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC);
+        r[i].Event.KeyEvent.uChar.UnicodeChar = L'\r';
+    }
+    DWORD n;
+    WriteConsoleInputW(in, r, 2, &n);
+    CloseHandle(in);
 }
 
 void Out(const std::wstring& s) {
@@ -218,6 +239,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
             if (cli) {
                 InitConsole();
                 Out(L"錯誤: 另一個執行個體正在執行");
+                FinishConsole();
                 CoUninitialize();
                 return kExitRunning;
             }
@@ -230,6 +252,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
     int rc;
     if (cli) {
         rc = RunCli(a);
+        FinishConsole();
     } else {
         Gdiplus::GdiplusStartupInput in;
         ULONG_PTR token = 0;

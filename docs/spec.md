@@ -44,7 +44,7 @@
 3. 「最後下載位置」只動 `savefile.default_directory` 與 `selectfile.last_directory`，不動使用者設定的 `download.default_directory`。
 4. Chromium `Preferences` 以 Chromium 的緊湊 JSON（無多餘空白）為前提做文字編輯；格式不符則不修改。
 5. Opera 的 Profile 就是 `Opera Stable` 目錄本身（含 `Preferences` 時視為 Profile）；快取目錄另列於 `%LOCALAPPDATA%`。
-6. GUI 為 `WINDOWS` 子系統；CLI 以 `AttachConsole(ATTACH_PARENT_PROCESS)` 輸出，重新導向時寫 UTF-8。cmd 不會等待 GUI 程式結束，需用 `start /wait`。
+6. GUI 為 `WINDOWS` 子系統；CLI 以 `AttachConsole(ATTACH_PARENT_PROCESS)` 輸出，重新導向時寫 UTF-8。cmd 不會等待 GUI 程式結束，所以 CLI 輸出完畢後會對父主控台補送一次 Enter，讓提示字元重新出現在輸出下方（重新導向時不補送）。要取得 `%errorlevel%` 仍需用 `start /wait`。
 7. 精簡資料庫不對 `Login Data` 執行 `VACUUM`（效益小、風險相對高）。
 8. 系統匣：最小化 = 縮到系統匣；X = 結束。氣泡通知在清理／預覽完成時顯示。
 9. 額外的 CLI 旗標 `--tray` 不在原規格，供開機啟動使用。
