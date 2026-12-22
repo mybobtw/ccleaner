@@ -4,7 +4,7 @@
 
 由使用者提供的完整規格實作：MSVC C++17 / Win32 / GDI+ / x64、`/MT`、無數位簽章、禁用 PowerShell。
 目錄結構與規格相同，另加 `src/util.h`（共用小工具）、`tests/test_core.cpp`、`build.bat`、`docs/config.md`。
-`config.xml` 是執行時產生的使用者狀態，列入 `.gitignore`，格式見 [config.md](config.md)。
+`config.xml` 與 exe 放在同一目錄（`build\config.xml`），是執行時產生的使用者狀態，列入 `.gitignore`，格式見 [config.md](config.md)。
 
 ## 清理項目與預設
 
@@ -35,7 +35,7 @@
 - **單一執行個體**：Mutex `Local\BrowserCleaner_SingleInstance_Mutex`。GUI 重複啟動 → 喚醒既有視窗（含縮在系統匣的）；`--run` 重複 → 結束代碼 2。`--help`/`--list` 不受限。
 - **開機啟動**：`HKCU\...\Run\BrowserCleaner` = `"<exe>" --tray`。
 - **排程**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY|WEEKLY [/D MON,...] /ST HH:MM /F`；停用時先 `/Query` 再 `/Delete`。按「儲存設定」或結束程式（有未套用變更時）才會套用。
-- **記錄**：`logs\cleaner_YYYYMMDD.log`（與設定檔同層），依 `LogRetentionDays` 清除舊檔。
+- **記錄**：`logs\cleaner_YYYYMMDD.log`（與設定檔同層，即 exe 同目錄），依 `LogRetentionDays` 清除舊檔。
 
 ## 假設
 

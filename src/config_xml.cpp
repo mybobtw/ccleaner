@@ -387,13 +387,5 @@ std::wstring DefaultConfigPath() {
     DWORD n = GetModuleFileNameW(nullptr, buf, (DWORD)(sizeof(buf) / sizeof(buf[0])));
     std::wstring exe(buf, n);
     size_t p = exe.find_last_of(L'\\');
-    std::wstring dir = p == std::wstring::npos ? L"." : exe.substr(0, p);
-    std::wstring c1 = dir + L"\\config.xml";
-    size_t p2 = dir.find_last_of(L'\\');
-    std::wstring parent = p2 == std::wstring::npos ? dir : dir.substr(0, p2);
-    std::wstring c2 = parent + L"\\config.xml";
-    if (PathExistsW(c1)) return c1;
-    if (PathExistsW(c2)) return c2;
-    std::wstring leaf = ToLowerW(p2 == std::wstring::npos ? dir : dir.substr(p2 + 1));
-    return leaf == L"build" ? c2 : c1;
+    return (p == std::wstring::npos ? std::wstring(L".") : exe.substr(0, p)) + L"\\config.xml";  // always beside the exe
 }

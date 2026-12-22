@@ -1,6 +1,6 @@
 # config.xml
 
-預設路徑：與 exe 同層的 `config.xml`；若 exe 位於 `build\`，則為上一層（專案根目錄）。可用 `--config` 覆寫。
+預設路徑：與 exe 同一目錄的 `config.xml`（例如 `build\config.xml`）。可用 `--config` 覆寫。
 檔案不存在時使用預設值；GUI 結束或儲存時才會建立。以 MSXML6 讀寫，編碼 UTF-8，寫入採「寫暫存檔 → 取代」。
 
 ```xml

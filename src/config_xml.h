@@ -68,5 +68,5 @@ enum class LoadResult { Ok, Missing, Invalid };
 Config DefaultConfig();
 LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err);
 bool SaveConfig(const std::wstring& path, const Config& cfg, std::wstring& err);
-// exe dir (or parent when exe dir is "build") + config.xml
+// <exe dir>\config.xml
 std::wstring DefaultConfigPath();
