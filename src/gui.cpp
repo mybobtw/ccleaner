@@ -508,7 +508,7 @@ void DrawWidget(G::Graphics& g, int idx) {
         }
         case WT::Label:
             Txt(g, w.text, (w.id == W_TIMELBL || w.id == W_AGELBL || w.id == W_AGETXT) ? *app.fUi : *app.fMono, theme::Text2(), r,
-                w.id == W_COLON ? G::StringAlignmentCenter : G::StringAlignmentNear);
+                (w.id == W_COLON || w.id == W_AGETXT) ? G::StringAlignmentCenter : G::StringAlignmentNear);
             break;
         case WT::TitleBtn: {
             G::Color glyph = theme::Text2();
