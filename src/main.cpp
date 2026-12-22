@@ -92,6 +92,7 @@ struct Args {
     bool run = false, list = false, help = false, noKill = false, dry = false;
     bool incTemp = false, skipTemp = false, quiet = false, tray = false;
     std::wstring config;
+    int tempDays = -1;  // --temp-days N (0 = all), -1 = use config
     std::vector<std::wstring> browsers;
     std::wstring bad;
 };
@@ -132,11 +133,19 @@ Args Parse(int argc, wchar_t** argv) {
         else if (s == L"--quiet") a.quiet = true;
         else if (s == L"--tray") a.tray = true;
         else if (value(L"--config", v)) { if (a.bad.empty()) a.config = v; }
+        else if (value(L"--temp-days", v)) {
+            if (a.bad.empty()) {
+                wchar_t* end = nullptr;
+                long n = v.empty() ? -1 : wcstol(v.c_str(), &end, 10);
+                if (v.empty() || *end != L'\0' || n < 0 || n > 365) a.bad = L"--temp-days 需為 0 到 365 的整數: " + v;
+                else a.tempDays = (int)n;
+            }
+        }
         else if (value(L"--browser", v)) { if (a.bad.empty()) SplitComma(v, a.browsers); }
         else a.bad = L"未知參數: " + s;
     }
     if (a.bad.empty() && a.incTemp && a.skipTemp) a.bad = L"--include-temp 與 --skip-temp 不可同時使用";
-    bool modifiers = a.noKill || a.dry || a.incTemp || a.skipTemp || a.quiet || !a.browsers.empty();
+    bool modifiers = a.noKill || a.dry || a.incTemp || a.skipTemp || a.quiet || a.tempDays >= 0 || !a.browsers.empty();
     if (a.bad.empty() && modifiers && !a.run && !a.list && !a.help) a.bad = L"該選項需搭配 --run";
     return a;
 }
@@ -171,6 +180,7 @@ void PrintHelp() {
     row(L"--dry-run", L"只統計，不刪除、不修改");
     row(L"--include-temp", L"強制清理使用者暫存檔 (%TEMP%)");
     row(L"--skip-temp", L"強制略過使用者暫存檔 (%TEMP%)");
+    row(L"--temp-days <N>", L"只清除 N 天前的暫存檔 (0 = 全部；預設依設定檔)");
     row(L"--quiet", L"只輸出摘要行");
     row(L"--tray", L"GUI 啟動後直接縮到系統匣");
     row(L"--help", L"顯示本說明");
@@ -237,7 +247,10 @@ int RunCli(const Args& a) {
         DrawBar(pct);
     };
     ProgressFn prog = [&](int p) { pct = p; DrawBar(p); };
+    int savedAge = cfg.minAgeHours;
+    if (a.tempDays >= 0) cfg.minAgeHours = a.tempDays * 24;  // one-off override, never written back
     Summary s = RunClean(cfg, o, log, nullptr, prog);
+    cfg.minAgeHours = savedAge;
     ClearBar();
     std::wstring line = SummaryLine(s, a.dry);
     Out(line);

@@ -384,12 +384,13 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | `--no-kill` | 不關閉瀏覽器 |
 | `--dry-run` | 只統計，不刪除、不修改 |
 | `--include-temp` / `--skip-temp` | 強制清／略過 `%TEMP%`（不可同時） |
+| `--temp-days <N>` | 只清除 N 天前（最後修改時間）的暫存檔；`0` = 全部；只影響這一次，不改設定檔 |
 | `--quiet` | 只輸出摘要行 |
 | `--tray` | GUI 啟動後縮到系統匣 |
 | `--help` / `-h` / `/?` | 說明 |
 
 - 輸出：呼叫 `SetConsoleOutputCP(CP_UTF8)`；`--help` 以顯示寬度（CJK 算 2 欄）對齊；每行記錄前綴 `[ 45%]` 進度（`--quiet` 不輸出）。
-- 結束代碼：`0` 成功；`1` 部分失敗（有錯誤）；`2` GUI 或另一個 `--run` 正在執行；`3` 參數錯誤、`--include-temp` 與 `--skip-temp` 並用、修飾選項未搭配 `--run`、未知目標 ID、XML 異常。
+- 結束代碼：`0` 成功；`1` 部分失敗（有錯誤）；`2` GUI 或另一個 `--run` 正在執行；`3` 參數錯誤（含 `--temp-days` 不是 0–365 的整數）、`--include-temp` 與 `--skip-temp` 並用、修飾選項未搭配 `--run`、未知目標 ID、XML 異常。
 - 修飾選項（`--dry-run` 等）必須搭配 `--run`（`--list` 容許 `--browser`）。
 - **GUI 子系統**：用 `AttachConsole(ATTACH_PARENT_PROCESS)` 輸出；cmd 不會等待，所以輸出完畢後對父主控台補送一次 Enter 讓提示字元重繪（重新導向時不補送）。要取得 `%errorlevel%` 請用 `start /wait "" browser_cleaner.exe --run`。
 
