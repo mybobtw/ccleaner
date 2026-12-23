@@ -5,6 +5,8 @@ rem Optional signing: set SIGN_SHA1=<certificate thumbprint in the CurrentUser\M
 rem Author: mybobtw (GitHub: https://github.com/mybobtw)
 setlocal
 cd /d "%~dp0"
+rem Stops VsDevCmd.bat from starting powershell.exe to send telemetry (PowerShell is not allowed here).
+set "VSCMD_SKIP_SENDTELEMETRY=1"
 if defined VSCMD_VER goto compile
 set "VSDIR="
 if not exist "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" goto novs
