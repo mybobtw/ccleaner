@@ -100,6 +100,7 @@ echo %errorlevel%
 - [規格、假設與待驗證項目](docs/spec.md)
 - [設定檔 browser_cleaner.xml](docs/config.md)
 - [數位簽章](docs/signing.md)
+- [木馬行為檢查](docs/security_check.md)
 
 ## 授權
 

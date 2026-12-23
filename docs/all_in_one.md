@@ -118,6 +118,8 @@ ccleaner/
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
 | 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
 | 55 | 剪貼簿、資源回收筒，預設要打勾 | `clipboard`、`recyclebin` 改為預設勾選 |
+| 56 | 不得使用 PowerShell；編譯、簽章、檔案資訊、SHA-256、木馬行為檢查 | 只用 cmd／bash；`build.bat` 停用 VS 遙測（原本會啟動 PowerShell）；結果見 [security_check.md](security_check.md) |
+| 57 | 整理目錄、更新文件、刪除不必要檔案、commit、push、release | 刪除建置中間檔；發布新版 |
 
 完整版（含工作規範與原規格差異）見 [prompts.md](prompts.md)。
 
@@ -507,6 +509,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 ```
 
 - `build.bat`：`vswhere` 找 MSVC → `vcvars64`；`rc` 編 `src\app.rc`；`cl /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE`；連結 `/SUBSYSTEM:WINDOWS`；若 exe 正在執行會拒絕建置。檔案為 CRLF、訊息為 ASCII。
+- `build.bat` 設定 `VSCMD_SKIP_SENDTELEMETRY=1`，避免 `VsDevCmd.bat` 啟動 `powershell.exe` 傳送遙測。
 - 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數、剪貼簿與資源回收筒（假物件：預覽不清除、清除結果統計、失敗與略過、`--browser` 篩選、取消、舊設定檔預設勾選、明確 `checked="false"` 維持不勾）。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
 - 簽章：自簽憑證 `CN=Browser Cleaner (self-signed)`（RSA 3072／SHA-256／5 年，指紋 `0EC8FB2AB6D15CCF570454BFF1DAB68746EF5EAD`，私鑰不可匯出），`signtool` 簽署、不加時間戳記。自簽憑證不被 Windows 信任，驗證會顯示「不受信任的根憑證」。詳見 [signing.md](signing.md)。
 

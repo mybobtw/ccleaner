@@ -70,6 +70,8 @@
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
 | 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
 | 55 | 剪貼簿、資源回收筒，預設要打勾 | `clipboard`、`recyclebin` 改為預設勾選 |
+| 56 | 不得使用 PowerShell；編譯、簽章、檔案資訊、SHA-256、木馬行為檢查 | 只用 cmd／bash；`build.bat` 停用 VS 遙測（原本會啟動 PowerShell）；結果見 [security_check.md](security_check.md) |
+| 57 | 整理目錄、更新文件、刪除不必要檔案、commit、push、release | 刪除建置中間檔；發布新版 |
 
 自動模式的權限授權（你貼的「Permission granted for this exact command only…」）不算提示，沒有列入。第 2 項的原始規格見下一節。
 
