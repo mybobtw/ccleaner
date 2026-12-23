@@ -8,9 +8,11 @@ struct ItemDef {
     const wchar_t* id;
     const wchar_t* label;
     bool defChecked;
+    bool global = false;
 };
-constexpr int kItemCount = 16;
+constexpr int kItemCount = 18;
 extern const ItemDef kItemDefs[kItemCount];
+bool IsGlobalItem(const std::wstring& id);
 
 struct BrowserDef {
     const wchar_t* id;

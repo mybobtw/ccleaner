@@ -41,7 +41,7 @@ constexpr UINT_PTR kTimerId = 1;
 constexpr UINT kTimerMs = 60;  // throttle: at most ~16 redraws per second
 
 enum WId {
-    W_ITEM0 = 100,      // 16 items
+    W_ITEM0 = 100,      // 18 items
     W_BROWSER0 = 200,   // 5 browsers
     W_SCHED_EN = 300, W_SCHED_TYPE, W_TIMELBL, W_HOUR_DN, W_HOURTXT, W_HOUR_UP, W_COLON, W_MIN_DN, W_MINTXT, W_MIN_UP,
     W_DAY0 = 320,       // 7 weekdays
@@ -183,17 +183,18 @@ void BuildWidgets() {
     app.ws.clear();
     AddW(W_MINI, WT::TitleBtn, Lr(696, 8, 32, 32), L"");
     AddW(W_CLOSE, WT::TitleBtn, Lr(736, 8, 32, 32), L"");
+    const int perCol = (kItemCount + 1) / 2;
     for (int i = 0; i < kItemCount; i++) {
-        int col = i < 8 ? 0 : 1, row = i < 8 ? i : i - 8;
-        AddW(W_ITEM0 + i, WT::Check, Lr(20.f + col * 200, 84.f + row * 28, 196, 28), kItemDefs[i].label);
+        int col = i / perCol, row = i % perCol;
+        AddW(W_ITEM0 + i, WT::Check, Lr(20.f + col * 200, 84.f + row * 26, 196, 26), kItemDefs[i].label);
     }
-    AddW(W_AGELBL, WT::Label, Lr(224, 312, 76, 28), L"暫存檔天數");
-    AddW(W_AGE_DN, WT::Button, Lr(302, 312, 24, 28), L"-", 2);
-    AddW(W_AGETXT, WT::Label, Lr(330, 312, 52, 28), L"全部");
-    AddW(W_AGE_UP, WT::Button, Lr(384, 312, 24, 28), L"+", 2);
-    AddW(W_ALL, WT::Button, Lr(20, 350, 92, 30), L"全選", 2);
-    AddW(W_NONE, WT::Button, Lr(120, 350, 92, 30), L"全不選", 2);
-    AddW(W_DEFAULT, WT::Button, Lr(220, 350, 92, 30), L"預設值", 2);
+    AddW(W_AGELBL, WT::Label, Lr(224, 320, 76, 28), L"暫存檔天數");
+    AddW(W_AGE_DN, WT::Button, Lr(302, 320, 24, 28), L"-", 2);
+    AddW(W_AGETXT, WT::Label, Lr(330, 320, 52, 28), L"全部");
+    AddW(W_AGE_UP, WT::Button, Lr(384, 320, 24, 28), L"+", 2);
+    AddW(W_ALL, WT::Button, Lr(20, 354, 92, 30), L"全選", 2);
+    AddW(W_NONE, WT::Button, Lr(120, 354, 92, 30), L"全不選", 2);
+    AddW(W_DEFAULT, WT::Button, Lr(220, 354, 92, 30), L"預設值", 2);
     for (int i = 0; i < kBrowserCount; i++)
         AddW(W_BROWSER0 + i, WT::Check, Lr(440, 84.f + i * 28, 150, 28), kBrowserDefs[i].label);
     AddW(W_SCHED_EN, WT::Check, Lr(440, 262, 110, 28), L"啟用排程");

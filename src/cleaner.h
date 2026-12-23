@@ -13,7 +13,7 @@ struct Options {
     bool noKill = false;
     bool includeTemp = false;
     bool skipTemp = false;
-    std::vector<std::wstring> only;  // target ids (edge, chrome, ..., temp, custom ids); empty = all enabled
+    std::vector<std::wstring> only;  // target ids (edge, chrome, ..., temp, runmru, clipboard, recyclebin, custom ids); empty = all enabled
 };
 
 struct Summary {
@@ -60,8 +60,17 @@ std::vector<std::wstring> EnumProfiles(const BrowserTarget& t);
 // Returns how many values were (or, with dryRun, would be) removed; failed counts values that could not be deleted.
 int ClearRunMru(bool dryRun, int* failed = nullptr, const wchar_t* subKey = nullptr);
 
+// Windows calls behind the clipboard and Recycle Bin targets; tests pass fakes.
+struct SystemOps {
+    std::function<bool()> clipboardHasData;
+    std::function<DWORD()> emptyClipboard;  // 0 = ok, else a Win32 error
+    std::function<HRESULT(uint64_t& items, uint64_t& bytes)> queryBin;
+    std::function<HRESULT()> emptyBin;
+};
+
 Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log,
-                 const std::atomic<bool>* cancel = nullptr, const ProgressFn& progress = nullptr);
+                 const std::atomic<bool>* cancel = nullptr, const ProgressFn& progress = nullptr,
+                 const SystemOps* sys = nullptr);  // nullptr = the real system
 std::wstring SummaryLine(const Summary& s, bool dryRun);
 std::wstring NowIso();   // YYYY-MM-DDTHH:MM:SS (local)
 void WriteRunLog(const std::wstring& configPath, const std::wstring& line, int retentionDays);

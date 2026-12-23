@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shlobj.h>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -149,6 +150,10 @@ static void TestConfig() {
     CHECK((int)d.items.size() == kItemCount);
     CHECK(d.ItemChecked(L"history") && d.ItemChecked(L"temp") && d.ItemChecked(L"compact"));
     CHECK(!d.ItemChecked(L"passwords") && !d.ItemChecked(L"forms") && !d.ItemChecked(L"bookmarkbak") && !d.ItemChecked(L"cookies"));
+    CHECK((int)d.items.size() == 18);
+    CHECK(!d.ItemChecked(L"clipboard") && !d.ItemChecked(L"recyclebin"));
+    CHECK(IsGlobalItem(L"temp") && IsGlobalItem(L"runmru") && IsGlobalItem(L"clipboard") && IsGlobalItem(L"recyclebin"));
+    CHECK(!IsGlobalItem(L"cookies") && !IsGlobalItem(L"nope"));
     CHECK(d.gracefulTimeoutMs == 3000 && d.forceTimeoutMs == 5000 && d.minAgeHours == 0);
     CHECK(StepAgeDays(0, 1) == 1 && StepAgeDays(1, 1) == 3 && StepAgeDays(30, 1) == 60 && StepAgeDays(365, 1) == 365);
     CHECK(StepAgeDays(365, -1) == 180 && StepAgeDays(3, -1) == 1 && StepAgeDays(1, -1) == 0 && StepAgeDays(0, -1) == 0);
@@ -157,6 +162,7 @@ static void TestConfig() {
     std::wstring f = g_root + L"\\cfg.xml", err;
     Config c = DefaultConfig();
     c.SetItem(L"cookies", true);
+    c.SetItem(L"recyclebin", true);
     c.SetBrowser(L"opera", false);
     c.schedEnabled = true; c.schedType = L"weekly"; c.schedHour = 7; c.schedMin = 5; c.schedDays = L"MON,FRI";
     c.cookieWhitelist = {L"a.com", L"b.org"};
@@ -169,6 +175,7 @@ static void TestConfig() {
     Config l;
     CHECK(LoadConfig(f, l, err) == LoadResult::Ok);
     CHECK(l.ItemChecked(L"cookies") && !l.BrowserEnabled(L"opera") && l.BrowserEnabled(L"edge"));
+    CHECK(l.ItemChecked(L"recyclebin") && !l.ItemChecked(L"clipboard"));
     CHECK(l.schedEnabled && l.schedType == L"weekly" && l.schedHour == 7 && l.schedMin == 5 && l.schedDays == L"MON,FRI");
     CHECK(l.cookieWhitelist == c.cookieWhitelist && l.minAgeHours == 6 && l.excludes == c.excludes && l.sysPaths == c.sysPaths);
     CHECK(l.logRetentionDays == 9 && l.autostart && !l.killBrowsers && l.dryRun && l.chartPoints == 7);
@@ -187,6 +194,10 @@ static void TestConfig() {
     CHECK(LoadConfig(g_root + L"\\num.xml", m, err) == LoadResult::Invalid);
     Put(g_root + L"\\clamp.xml", "<BrowserCleaner><General><LogRetentionDays>99999</LogRetentionDays></General></BrowserCleaner>");
     CHECK(LoadConfig(g_root + L"\\clamp.xml", m, err) == LoadResult::Ok && m.logRetentionDays == 3650);
+    Put(g_root + L"\\old.xml", "<BrowserCleaner><Items><Item id=\"cache\" checked=\"false\"/></Items></BrowserCleaner>");
+    Config o;
+    CHECK(LoadConfig(g_root + L"\\old.xml", o, err) == LoadResult::Ok);
+    CHECK(!o.ItemChecked(L"cache") && !o.ItemChecked(L"clipboard") && !o.ItemChecked(L"recyclebin"));
     Put(g_root + L"\\dtd.xml", "<!DOCTYPE x [<!ENTITY e \"v\">]><BrowserCleaner/>");
     CHECK(LoadConfig(g_root + L"\\dtd.xml", m, err) == LoadResult::Invalid);
 }
@@ -266,6 +277,39 @@ static void TestSchtasks() {
     CHECK(BuildSchtasksCreateArgs(c, L"C:\\bc.exe").find(L"/SC WEEKLY /D MON,THU /ST 03:30") != std::wstring::npos);
 }
 
+// Fake clipboard and Recycle Bin: the tests never call the real ones.
+struct FakeSys {
+    bool clip = true;
+    DWORD clipErr = 0;
+    uint64_t items = 3, bytes = 4096, leftItems = 0, leftBytes = 0;
+    HRESULT queryHr = S_OK, emptyHr = S_OK;
+    int clipEmptied = 0, binEmptied = 0;
+};
+static FakeSys g_sys;
+
+static Summary RunFx(const Config& cfg, const Options& opt, const LogFn& log, const std::atomic<bool>* cancel = nullptr,
+                     const ProgressFn& progress = nullptr) {
+    SystemOps ops;
+    ops.clipboardHasData = []() { return g_sys.clip; };
+    ops.emptyClipboard = []() -> DWORD {
+        g_sys.clipEmptied++;
+        if (g_sys.clipErr == 0) g_sys.clip = false;
+        return g_sys.clipErr;
+    };
+    ops.queryBin = [](uint64_t& items, uint64_t& bytes) -> HRESULT {
+        if (SUCCEEDED(g_sys.queryHr)) { items = g_sys.items; bytes = g_sys.bytes; }
+        return g_sys.queryHr;
+    };
+    ops.emptyBin = []() -> HRESULT {
+        g_sys.binEmptied++;
+        if (g_sys.items == 0) return E_UNEXPECTED;
+        g_sys.items = g_sys.leftItems;
+        g_sys.bytes = g_sys.leftBytes;
+        return g_sys.emptyHr;
+    };
+    return RunClean(cfg, opt, log, cancel, progress, &ops);
+}
+
 static Config FixtureCfg(const std::wstring& ud, const std::wstring& tmpDir) {
     Config c = DefaultConfig();
     for (auto& b : c.browsers) b.enabled = false;  // never touch real browsers
@@ -275,6 +319,8 @@ static Config FixtureCfg(const std::wstring& ud, const std::wstring& tmpDir) {
     c.minAgeHours = 24;
     c.killBrowsers = false;
     c.SetItem(L"runmru", false);  // never touch the real Run dialog history
+    c.SetItem(L"clipboard", false);
+    c.SetItem(L"recyclebin", false);
     return c;
 }
 
@@ -303,6 +349,7 @@ static void TestRunMru() {
 }
 
 static void TestRunClean() {
+    g_sys = FakeSys();  // the checks at the end count only this test's runs
     std::wstring ud = g_root + L"\\ud", prof = ud + L"\\Default", tmp = g_root + L"\\tmpdir";
     Mk(ud); Mk(prof); Mk(prof + L"\\Cache"); Mk(prof + L"\\Cache\\sub"); Mk(prof + L"\\Network"); Mk(ud + L"\\ShaderCache");
     Mk(tmp); Mk(tmp + L"\\d1");
@@ -343,7 +390,7 @@ static void TestRunClean() {
     {
         std::vector<int> seen;
         Options po; po.dryRun = true;
-        RunClean(cfg, po, nullptr, nullptr, [&](int p) { seen.push_back(p); });
+        RunFx(cfg, po, nullptr, nullptr, [&](int p) { seen.push_back(p); });
         bool mono = !seen.empty() && seen.front() == 0 && seen.back() == 100;
         for (size_t i = 1; i < seen.size(); i++) if (seen[i] < seen[i - 1]) mono = false;
         CHECK(mono && seen.size() > 2);
@@ -351,18 +398,18 @@ static void TestRunClean() {
 
     // dry run changes nothing
     Options dry; dry.dryRun = true;
-    Summary sd = RunClean(cfg, dry, nullptr);
+    Summary sd = RunFx(cfg, dry, nullptr);
     CHECK(sd.bytes >= 5000 + 3000 + 2000 && sd.files >= 3);
     CHECK(IsFileW(prof + L"\\Cache\\a.bin") && IsFileW(tmp + L"\\old.txt") && Count(prof + L"\\History", "SELECT COUNT(*) FROM urls") == 1);
 
     // a saved "preview only" wins over the options
     cfg.dryRun = true;
-    RunClean(cfg, Options(), nullptr);
+    RunFx(cfg, Options(), nullptr);
     CHECK(IsFileW(prof + L"\\Cache\\a.bin") && IsFileW(tmp + L"\\old.txt"));
     cfg.dryRun = false;
 
     // real run: cookies + passwords unchecked
-    Summary s = RunClean(cfg, Options(), nullptr);
+    Summary s = RunFx(cfg, Options(), nullptr);
     CHECK(s.failed == 0);
     CHECK(!PathExistsW(prof + L"\\Cache") && !PathExistsW(ud + L"\\ShaderCache"));
     CHECK(IsFileW(prof + L"\\Login Data"));  // passwords default off
@@ -383,7 +430,7 @@ static void TestRunClean() {
     cfg.SetItem(L"cookies", true);
     cfg.SetItem(L"passwords", true);
     cfg.cookieWhitelist = {L"keep.com"};
-    Summary s2 = RunClean(cfg, Options(), nullptr);
+    Summary s2 = RunFx(cfg, Options(), nullptr);
     CHECK(s2.failed == 0);
     CHECK(!IsFileW(prof + L"\\Login Data"));
     CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 3);
@@ -391,12 +438,12 @@ static void TestRunClean() {
 
     // an entry that is not understood: no cookie is deleted, the run counts a failure
     cfg.cookieWhitelist = {L"keep.com", L"*"};
-    Summary s3 = RunClean(cfg, Options(), nullptr);
+    Summary s3 = RunFx(cfg, Options(), nullptr);
     CHECK(s3.failed == 1);
     CHECK(SummaryLine(s3, false).find(L"\u767D\u540D\u55AE") != std::wstring::npos);
     CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 3);
     cfg.cookieWhitelist = {L"https://www.keep.com/login"};
-    RunClean(cfg, Options(), nullptr);
+    RunFx(cfg, Options(), nullptr);
     CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 2);
 
     // --skip-temp / --include-temp overrides + only filter
@@ -408,20 +455,105 @@ static void TestRunClean() {
         CloseHandle(h);
     }
     Options st; st.skipTemp = true;
-    RunClean(cfg, st, nullptr);
+    RunFx(cfg, st, nullptr);
     CHECK(IsFileW(tmp + L"\\x.txt"));
     Options only; only.only = {L"fixture"};
     cfg.SetItem(L"temp", false);
-    RunClean(cfg, only, nullptr);
+    RunFx(cfg, only, nullptr);
     CHECK(IsFileW(tmp + L"\\x.txt"));  // temp item off
     Options inc; inc.includeTemp = true; inc.only = {L"temp"};
-    RunClean(cfg, inc, nullptr);
+    RunFx(cfg, inc, nullptr);
     CHECK(!IsFileW(tmp + L"\\x.txt"));
 
     // dangerous temp path refused
     Config bad = FixtureCfg(ud, L"C:\\");
-    Summary sb = RunClean(bad, Options(), nullptr);
+    Summary sb = RunFx(bad, Options(), nullptr);
     CHECK(sb.skipped >= 1);
+    CHECK(g_sys.clipEmptied == 0 && g_sys.binEmptied == 0);
+}
+
+static void TestSystemTargets() {
+    Config cfg = FixtureCfg(g_root + L"\\no_ud", g_root + L"\\no_tmp");
+    cfg.SetItem(L"temp", false);
+    cfg.SetItem(L"clipboard", true);
+    cfg.SetItem(L"recyclebin", true);
+
+    // preview, asked for by the options or saved in the config: nothing is emptied
+    g_sys = FakeSys();
+    Options dry; dry.dryRun = true;
+    Summary s = RunFx(cfg, dry, nullptr);
+    CHECK(g_sys.clipEmptied == 0 && g_sys.binEmptied == 0);
+    CHECK(s.bytes == 4096 && s.files == 3 && s.dbOps == 1 && s.failed == 0);
+    g_sys = FakeSys();
+    cfg.dryRun = true;
+    RunFx(cfg, Options(), nullptr);
+    CHECK(g_sys.clipEmptied == 0 && g_sys.binEmptied == 0);
+    cfg.dryRun = false;
+
+    g_sys = FakeSys();
+    s = RunFx(cfg, Options(), nullptr);
+    CHECK(g_sys.clipEmptied == 1 && g_sys.binEmptied == 1);
+    CHECK(s.bytes == 4096 && s.files == 3 && s.dbOps == 1 && s.skipped == 0 && s.failed == 0);
+    s = RunFx(cfg, Options(), nullptr);  // both already empty
+    CHECK(g_sys.clipEmptied == 1 && g_sys.binEmptied == 1);
+    CHECK(s.bytes == 0 && s.files == 0 && s.dbOps == 0 && s.failed == 0);
+
+    auto binCase = [&](HRESULT emptyHr, uint64_t leftItems, uint64_t leftBytes) {
+        g_sys = FakeSys();
+        g_sys.emptyHr = emptyHr; g_sys.leftItems = leftItems; g_sys.leftBytes = leftBytes;
+        return RunFx(cfg, Options(), nullptr);
+    };
+    s = binCase(E_FAIL, 3, 4096);
+    CHECK(s.files == 0 && s.bytes == 0 && s.failed == 1);
+    s = binCase(E_FAIL, 1, 1024);
+    CHECK(s.files == 2 && s.bytes == 3072 && s.failed == 1);
+    s = binCase(E_FAIL, 0, 0);
+    CHECK(s.files == 3 && s.failed == 0);
+    s = binCase(S_OK, 1, 1024);
+    CHECK(s.files == 2 && s.skipped == 1 && s.failed == 0);
+
+    g_sys = FakeSys();
+    g_sys.queryHr = E_FAIL;
+    s = RunFx(cfg, Options(), nullptr);
+    CHECK(g_sys.binEmptied == 0 && s.files == 0 && s.failed == 1);
+    g_sys = FakeSys();
+    g_sys.clipErr = ERROR_ACCESS_DENIED;
+    s = RunFx(cfg, Options(), nullptr);
+    CHECK(s.skipped == 1 && s.failed == 0 && s.dbOps == 0);
+    g_sys = FakeSys();
+    g_sys.clipErr = ERROR_INVALID_HANDLE;
+    s = RunFx(cfg, Options(), nullptr);
+    CHECK(s.failed == 1);
+
+    // the only filter picks targets even when the items are unticked
+    Config off = cfg;
+    off.SetItem(L"clipboard", false);
+    off.SetItem(L"recyclebin", false);
+    Options only;
+    g_sys = FakeSys();
+    only.only = {L"recyclebin"};
+    RunFx(off, only, nullptr);
+    CHECK(g_sys.binEmptied == 1 && g_sys.clipEmptied == 0);
+    g_sys = FakeSys();
+    only.only = {L"clipboard"};
+    RunFx(off, only, nullptr);
+    CHECK(g_sys.clipEmptied == 1 && g_sys.binEmptied == 0);
+    g_sys = FakeSys();
+    only.only = {L"fixture"};
+    RunFx(cfg, only, nullptr);
+    CHECK(g_sys.clipEmptied == 0 && g_sys.binEmptied == 0);
+
+    g_sys = FakeSys();
+    std::atomic<bool> cancel(true);
+    RunFx(cfg, Options(), nullptr, &cancel);
+    CHECK(g_sys.clipEmptied == 0 && g_sys.binEmptied == 0);
+
+    g_sys = FakeSys();
+    std::vector<int> seen;
+    RunFx(cfg, Options(), nullptr, nullptr, [&](int p) { seen.push_back(p); });
+    bool mono = !seen.empty() && seen.front() == 0 && seen.back() == 100;
+    for (size_t i = 1; i < seen.size(); i++) if (seen[i] < seen[i - 1]) mono = false;
+    CHECK(mono);
 }
 
 
@@ -481,9 +613,9 @@ static void TestKill() {
     cfg.customs[0].exe = L"bc_fixture_k.exe";
     cfg.killBrowsers = true;
     Options keep; keep.noKill = true;
-    RunClean(cfg, keep, nullptr);
+    RunFx(cfg, keep, nullptr);
     CHECK(IsProcessRunning(L"bc_fixture_k.exe"));  // --no-kill leaves it alone
-    Summary s = RunClean(cfg, Options(), nullptr);
+    Summary s = RunFx(cfg, Options(), nullptr);
     CHECK(!IsProcessRunning(L"bc_fixture_k.exe"));
     CHECK(!PathExistsW(prof + L"\\Cache") && s.failed == 0);
     if (hc) CloseHandle(hc);
@@ -511,6 +643,7 @@ int main(int argc, char** argv) {
     TestProcess();
     TestSchtasks();
     TestRunMru();
+    TestSystemTargets();
     TestRunClean();
     TestKill();
 

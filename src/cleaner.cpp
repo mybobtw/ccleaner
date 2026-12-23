@@ -3,6 +3,7 @@
 #include "sqlite_helper.h"
 #include "util.h"
 #include <windows.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <algorithm>
 #include <cstdio>
@@ -669,8 +670,50 @@ int CountEntries(const std::wstring& dir) {
     return n;
 }
 
+namespace {
+// The shell calls need COM; the GUI worker thread has not initialised it.
+struct ComScope {
+    HRESULT hr;
+    ComScope() : hr(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) {}
+    ~ComScope() { if (SUCCEEDED(hr)) CoUninitialize(); }
+};
+
+static SystemOps RealSystemOps() {
+    SystemOps o;
+    o.clipboardHasData = []() { return CountClipboardFormats() > 0; };
+    o.emptyClipboard = []() -> DWORD {
+        BOOL open = OpenClipboard(nullptr);
+        for (int i = 1; !open && i < 10; i++) { Sleep(50); open = OpenClipboard(nullptr); }
+        if (!open) {
+            DWORD e = GetLastError();
+            return e ? e : ERROR_ACCESS_DENIED;
+        }
+        DWORD e = 0;
+        if (!EmptyClipboard()) {
+            e = GetLastError();
+            if (!e) e = ERROR_INVALID_FUNCTION;
+        }
+        CloseClipboard();
+        return e;
+    };
+    o.queryBin = [](uint64_t& items, uint64_t& bytes) -> HRESULT {
+        ComScope com;
+        SHQUERYRBINFO q = {};
+        q.cbSize = sizeof(q);
+        HRESULT hr = SHQueryRecycleBinW(nullptr, &q);
+        if (SUCCEEDED(hr)) { items = (uint64_t)q.i64NumItems; bytes = (uint64_t)q.i64Size; }
+        return hr;
+    };
+    o.emptyBin = []() -> HRESULT {
+        ComScope com;
+        return SHEmptyRecycleBinW(nullptr, nullptr, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND);
+    };
+    return o;
+}
+}  // namespace
+
 Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const std::atomic<bool>* cancel,
-                 const ProgressFn& progress) {
+                 const ProgressFn& progress, const SystemOps* sys) {
     Summary s;
     ULONGLONG t0 = GetTickCount64();
     Ctx c;
@@ -678,19 +721,15 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     c.s = &s; c.dry = dry; c.cancel = cancel; c.log = &log; c.cfg = &cfg;
     const std::wstring tag = dry ? L"[預覽] " : L"";
 
-    bool tempOn;
-    if (opt.skipTemp) tempOn = false;
-    else if (opt.includeTemp) tempOn = true;
-    else if (!opt.only.empty()) tempOn = InList(opt.only, L"temp");
-    else tempOn = cfg.ItemChecked(L"temp");
+    const SystemOps& ops = sys ? *sys : RealSystemOps();
+    auto globalOn = [&](const wchar_t* id) { return opt.only.empty() ? cfg.ItemChecked(id) : InList(opt.only, id); };
+    const bool tempOn = !opt.skipTemp && (opt.includeTemp || globalOn(L"temp"));
+    const bool mruOn = globalOn(L"runmru");
+    const bool clipOn = globalOn(L"clipboard");
+    const bool binOn = globalOn(L"recyclebin");
 
-    bool mruOn;
-    if (!opt.only.empty()) mruOn = InList(opt.only, L"runmru");
-    else mruOn = cfg.ItemChecked(L"runmru");
-
-    auto browserItem = [](const wchar_t* id) { return wcscmp(id, L"temp") != 0 && wcscmp(id, L"runmru") != 0; };
     bool anyBrowserItem = false;
-    for (auto& d : kItemDefs) if (browserItem(d.id) && cfg.ItemChecked(d.id)) anyBrowserItem = true;
+    for (auto& d : kItemDefs) if (!d.global && cfg.ItemChecked(d.id)) anyBrowserItem = true;
 
     std::vector<BrowserTarget> all = ResolveTargets(cfg);
     std::vector<BrowserTarget> sel;
@@ -705,8 +744,8 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     int total = 0, done = 0, lastPct = -1;
     for (size_t i = 0; i < sel.size(); i++)
         for (auto& d : kItemDefs)
-            if (browserItem(d.id) && cfg.ItemChecked(d.id)) total++;
-    if (mruOn) total++;
+            if (!d.global && cfg.ItemChecked(d.id)) total++;
+    total += (int)mruOn + (int)clipOn + (int)binOn;
     if (tempOn)
         for (auto& raw : cfg.sysPaths) {
             std::wstring p = ExpandEnv(raw);
@@ -776,7 +815,7 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
         };
         for (auto& d : kItemDefs) {
             std::wstring id = d.id;
-            if (!browserItem(d.id) || id == L"compact" || !cfg.ItemChecked(id)) continue;
+            if (d.global || id == L"compact" || !cfg.ItemChecked(id)) continue;
             runItem(d.id);
         }
         if (cfg.ItemChecked(L"compact") && !Cancelled(c)) runItem(L"compact");
@@ -794,7 +833,62 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
                                 (failed ? L"，失敗 " + std::to_wstring(failed) : L""));
     }
 
-    // 4. user temp
+    // 4. clipboard (current content only, not the Win+V history)
+    if (clipOn && !Cancelled(c)) {
+        if (ops.clipboardHasData()) {
+            const DWORD e = dry ? 0 : ops.emptyClipboard();
+            if (e == 0) {
+                s.dbOps++;
+                Say(c, L"  " + tag + L"[剪貼簿] " + (dry ? L"有內容，會清除" : L"已清除"));
+            } else if (IsLockLike(e)) {
+                s.skipped++;
+                Say(c, L"  [略過] 剪貼簿使用中或無法存取");
+            } else {
+                s.failed++;
+                Say(c, L"  [錯誤] 無法清除剪貼簿 (錯誤 " + std::to_wstring(e) + L")");
+            }
+        }
+        done++;
+        report();
+    }
+
+    // 5. Recycle Bin (all drives); an empty bin is never emptied
+    if (binOn && !Cancelled(c)) {
+        uint64_t n = 0, size = 0, left = 0, leftSize = 0;
+        HRESULT hr = ops.queryBin(n, size);
+        if (FAILED(hr)) n = size = 0;
+        if (n > 0 && !dry) {
+            hr = ops.emptyBin();
+            // what is still there decides the result, whatever the call returned
+            if (SUCCEEDED(ops.queryBin(left, leftSize))) {
+                if (left == 0) hr = S_OK;
+            } else if (FAILED(hr)) {
+                left = n;
+                leftSize = size;
+            }
+            n = n > left ? n - left : 0;
+            size = size > leftSize ? size - leftSize : 0;
+        }
+        s.files += (uint32_t)n;
+        s.bytes += size;
+        if (FAILED(hr)) s.failed++;
+        else s.skipped += (uint32_t)left;
+        done++;
+        report();
+        if (n || left || FAILED(hr)) {
+            std::wstring m = L"  " + tag + L"[資源回收筒] " + FormatBytes(size) + L"，項目 " + std::to_wstring(n);
+            if (FAILED(hr)) {
+                wchar_t code[32];
+                swprintf(code, 32, L"，失敗 (0x%08lX)", (unsigned long)hr);
+                m += code;
+            } else if (left) {
+                m += L"，略過 " + std::to_wstring(left);
+            }
+            Say(c, m);
+        }
+    }
+
+    // 6. user temp
     if (tempOn && !Cancelled(c)) {
         uint64_t now;
         {

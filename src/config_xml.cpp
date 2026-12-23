@@ -17,13 +17,20 @@ const ItemDef kItemDefs[kItemCount] = {
     {L"downloads",    L"下載歷程記錄",         true},
     {L"lastdl",       L"最後下載位置",         true},
     {L"compact",      L"精簡資料庫",           true},
-    {L"temp",         L"使用者暫存檔(%TEMP%)", true},
-    {L"runmru",       L"「執行」歷史記錄",     true},
+    {L"temp",         L"使用者暫存檔(%TEMP%)", true,  true},
+    {L"runmru",       L"「執行」歷史記錄",     true,  true},
     {L"passwords",    L"儲存的密碼",           false},
     {L"forms",        L"儲存的表單資訊",       false},
     {L"bookmarkbak",  L"書籤備份",             false},
     {L"cookies",      L"Cookie",               false},
+    {L"clipboard",    L"剪貼簿",               false, true},
+    {L"recyclebin",   L"資源回收筒",           false, true},
 };
+
+bool IsGlobalItem(const std::wstring& id) {
+    for (auto& d : kItemDefs) if (id == d.id) return d.global;
+    return false;
+}
 
 const BrowserDef kBrowserDefs[kBrowserCount] = {
     {L"edge",    L"Edge",    L"msedge.exe",  false, L"%LOCALAPPDATA%\\Microsoft\\Edge\\User Data", nullptr},
