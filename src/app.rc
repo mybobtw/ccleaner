@@ -23,7 +23,7 @@ BEGIN
             VALUE "ProductVersion", VER_STR
             VALUE "InternalName", "browser_cleaner"
             VALUE "OriginalFilename", "browser_cleaner.exe"
-            VALUE "LegalCopyright", "作者：嘸用 https://github.com/mybobtw"
+            VALUE "LegalCopyright", "嘸用 https://github.com/mybobtw"
         END
     END
     BLOCK "VarFileInfo"

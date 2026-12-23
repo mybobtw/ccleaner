@@ -86,6 +86,6 @@
 | 檔案版本（數值） | `YYYY.MMDD.HHMM.SS`（每段上限 65535） |
 | 產品名稱 | `Browser Cleaner` |
 | 檔案描述 | 瀏覽器與系統暫存清理工具 |
-| 著作權 | 作者：嘸用 https://github.com/mybobtw |
+| 著作權 | 嘸用 https://github.com/mybobtw |
 
 檢視：檔案總管 → 內容 → 詳細資料。
