@@ -38,7 +38,7 @@
 - **Cookie 白名單**：`*.`、前後的點、`http://` 等前綴、路徑、port 會先去除，中文網域轉 punycode。保留該網域、其子網域與上層網域的 Cookie；不含點的項目另保留 `<名稱>.*`。任一項目無法辨識 → 完全不清 Cookie、計 1 次失敗（結束代碼 1），摘要行附原因。
 - **設定檔寫入**：GUI 與 CLI 寫入前重新讀檔、只改自己的部分（GUI 改設定、清理改 `RecentStats`），並以 `Local\BrowserCleaner_Config_Mutex` 序列化。
 - **開機啟動**：`HKCU\...\Run\BrowserCleaner` = `"<exe>" --tray`。
-- **排程**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY|WEEKLY [/D MON,...] /ST HH:MM /F`；停用時先 `/Query` 再 `/Delete`。按「儲存設定」或結束程式（有未套用變更時）才會套用。
+- **排程**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY|WEEKLY [/D MON,...] /ST HH:MM /F`；停用時先 `/Query` 再 `/Delete`。只有按「儲存設定」才會套用；結束程式不補套用。
 - **記錄**：`logs\cleaner_YYYYMMDD.log`（與設定檔同層，即 exe 同目錄），依 `LogRetentionDays` 清除舊檔。
 
 ## 假設
@@ -57,7 +57,7 @@
 
 - 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數。
 - CLI：`--help`、`--list`、錯誤參數（結束代碼 3）、`--dry-run` 對實機唯讀掃描、持有 GUI 的 Mutex 或 GUI 閒置開著時 `--run` 回 0 並清理、持有清理 Mutex 時 `--run` 回 2 且不刪檔、`DryRun=true` 時 `--run` 不刪檔且不記錄、第二個 GUI 回 0 並喚醒既有視窗。
-- GUI：截圖確認版面、勾選／按鈕互動、預覽流程（忙碌 → 摘要）、折線圖、關閉時存檔。
+- GUI：截圖確認版面、勾選／按鈕互動、預覽流程（忙碌 → 摘要）、折線圖。
 
 ## 待驗證
 

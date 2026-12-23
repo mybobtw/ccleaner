@@ -1,7 +1,7 @@
 # browser_cleaner.xml
 
 預設路徑：與 exe 同一目錄的 `browser_cleaner.xml`（例如 `build\browser_cleaner.xml`）。可用 `--config` 覆寫。
-檔案不存在時使用預設值；GUI 結束或儲存時才會建立。以 MSXML6 讀寫，編碼 UTF-8，寫入採「寫暫存檔 → 取代」。
+檔案不存在時使用預設值；按「儲存設定」或清理完成寫入記錄時才會建立。以 MSXML6 讀寫，編碼 UTF-8，寫入採「寫暫存檔 → 取代」。
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

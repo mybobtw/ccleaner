@@ -1,6 +1,6 @@
 # browser_cleaner 彙整文件（規格、提示詞、UI 詳述、行為、建置）
 
-整理日期：2026-12-22。本文把散在各處的說明與歷次提示詞集中在同一份，UI 部分以座標、顏色、狀態逐項描述。
+整理日期：2026-12-22；更新日期：2026-12-23。本文把散在各處的說明與歷次提示詞集中在同一份，UI 部分以座標、顏色、狀態逐項描述。
 細項文件仍各自保留：[spec.md](spec.md)（清理項目與假設）、[config.md](config.md)（XML）、[signing.md](signing.md)（簽章）。
 
 ## 目錄
@@ -35,9 +35,10 @@ ccleaner/
 ├── README.md  AGENTS.md  CLAUDE.md  build.bat  .gitignore
 ├── assets/        icon.ico  logo.png  logo_source.jpeg(不進版控)
 ├── certs/         browser_cleaner_selfsigned.cer（本機公開憑證，不進版控）
-├── docs/          all_in_one.md  spec.md  config.md  signing.md
+├── docs/          all_in_one.md  spec.md  config.md  signing.md  prompts.md
 ├── src/           main  gui  ui_theme  tray  cleaner  process  sqlite_helper  scheduler  config_xml  util  app.rc
 ├── tests/         test_core.cpp
+├── tools/         genver.cpp
 └── build/         browser_cleaner.exe  browser_cleaner.xml  logs/   （皆不進版控）
 ```
 
@@ -106,6 +107,15 @@ ccleaner/
 | 42 | 刪除舊版 Release v20261222_120444 | 刪除該 Release 與標籤 |
 | 43 | 再試一次模擬點擊驗證儲存才生效 | 被自動模式擋下；改由使用者授權／手動驗證 |
 | 44 | 整理所有提示詞並儲存成 .md | 本文 |
+| 45 | 分析 | 分析架構與缺陷 |
+| 46 | 修第 1 到 4 項 | 排程可與 GUI 並存；Cookie 白名單、僅預覽、路徑防護修正（commit `35b878a`） |
+| 47 | 檢查是否有木馬程式的行為？ | 原始碼與匯入表檢查未見木馬行為；未做防毒掃描 |
+| 48 | push 到 GitHub | 推送 `35b878a` |
+| 49 | 修掉 docs/all_in_one.md 的清理項目數量 15→16 | 更正數量（commit `f18b8bb`） |
+| 50 | push 到 GitHub | 推送 `f18b8bb` |
+| 51 | 修掉第 272 行的「變更立即存檔」 | 改為按「儲存設定」才生效（commit `9daf576`） |
+| 52 | commit and push github , release | 發布 `v20261223_081945` |
+| 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
 
 完整版（含工作規範與原規格差異）見 [prompts.md](prompts.md)。
 
@@ -195,7 +205,7 @@ browser_cleaner/
 | 初始位置 | 主螢幕工作區置中 |
 | 標題列 | 卡片 y = 0–48；除按鈕外的區域回傳 `HTCAPTION`，可拖曳；其餘回傳 `HTCLIENT`；光暈外緣透明處由分層視窗的 alpha 自動穿透 |
 | 圖示 | 視窗類別大圖示、系統匣小圖示，皆來自內嵌 `icon.ico`（資源 ID 1） |
-| 關閉 | 右上 ✕ = 結束程式（存設定、有未套用的排程／開機啟動變更時一併套用）；`–` = 隱藏到系統匣 |
+| 關閉 | 右上 ✕ = 結束程式（捨棄未儲存的變更，不存檔、不套用）；`–` = 隱藏到系統匣 |
 
 ### 3.2 色彩
 
@@ -302,7 +312,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | 位置 | 內容 |
 | --- | --- |
 | (416,396) | 標題「近期清理量」 |
-| (664,398) 88×24 | 範圍晶片「近 14 次／近 7 次」，點擊切換並存檔 |
+| (664,398) 88×24 | 範圍晶片「近 14 次／近 7 次」，點擊切換；按「儲存設定」才存檔 |
 | plot (484,428) 260×104 | 繪圖區；水平格線在 y=428、480、532（`ARGB(26,255,255,255)`） |
 | Y 軸 | 右對齊於 x=404、寬 76：上端 = 區間最大值，下端 `0 B`（等寬 14 px） |
 | X 軸 | y=536：左為第一筆月-日、右為最後一筆（只有一筆則只顯示一個） |
@@ -430,7 +440,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 
 ### 6.1 位置
 
-固定在 **exe 同一目錄，檔名與 exe 相同**（`build\browser_cleaner.xml`）；`--config` 可覆寫。不存在時用預設值，GUI 結束或有變更時建立。寫入採「寫 `.tmp` → `MoveFileEx` 取代」。損毀（XML 錯誤、數值／列舉不合法、DTD、根節點錯誤）：CLI 結束代碼 3；GUI 用預設值並把原檔備份成 `browser_cleaner.xml.bad`。
+固定在 **exe 同一目錄，檔名與 exe 相同**（`build\browser_cleaner.xml`）；`--config` 可覆寫。不存在時用預設值；按「儲存設定」或清理完成寫入記錄時建立。寫入採「寫 `.tmp` → `MoveFileEx` 取代」。損毀（XML 錯誤、數值／列舉不合法、DTD、根節點錯誤）：CLI 結束代碼 3；GUI 用預設值並把原檔備份成 `browser_cleaner.xml.bad`。
 
 ### 6.2 結構
 
@@ -472,7 +482,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 
 | 功能 | 實作 | 時機 |
 | --- | --- | --- |
-| 開機啟動 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\BrowserCleaner` = `"<exe>" --tray` | 按「儲存設定」或結束時（有未套用變更） |
+| 開機啟動 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\BrowserCleaner` = `"<exe>" --tray` | 按「儲存設定」 |
 | 每日／每週排程 | 直接使用 Windows **工作排程器**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY\|WEEKLY [/D MON,…] /ST HH:MM /F` | 同上 |
 | 停用排程 | `/Query` 確認存在後 `/Delete /TN BrowserCleaner /F` | 同上 |
 
