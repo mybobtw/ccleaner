@@ -68,6 +68,10 @@ enum class LoadResult { Ok, Missing, Invalid };
 Config DefaultConfig();
 LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err);
 bool SaveConfig(const std::wstring& path, const Config& cfg, std::wstring& err);
+// Both re-read the file and change only their own part, so the GUI and a CLI run never overwrite each other.
+// cfg.stats is updated to the merged list.
+bool AppendStat(const std::wstring& path, Config& cfg, const StatRec& rec, std::wstring& err);  // keeps settings on disk
+bool SaveSettings(const std::wstring& path, Config& cfg, std::wstring& err);                    // keeps stats on disk
 // <exe dir>\<exe base name>.xml  (browser_cleaner.exe -> browser_cleaner.xml)
 std::wstring DefaultConfigPath();
 

@@ -12,7 +12,7 @@
     <LogRetentionDays>30</LogRetentionDays>       <!-- logs\cleaner_YYYYMMDD.log 保留天數，0 = 不刪 -->
     <Autostart>false</Autostart>                  <!-- GUI 以登錄檔實際狀態為準 -->
     <KillBrowsers>true</KillBrowsers>             <!-- false = 等同永遠 --no-kill -->
-    <DryRun>false</DryRun>                        <!-- GUI「僅預覽」勾選狀態 -->
+    <DryRun>false</DryRun>                        <!-- GUI「僅預覽」勾選狀態；true 時 GUI、--run 與排程都只預覽 -->
     <ChartPoints>14</ChartPoints>                 <!-- GUI 折線圖範圍：7 或 14 -->
   </General>
   <Schedule enabled="false" type="daily" time="03:00" days="MON"/>  <!-- type: daily|weekly；days: MON..SUN 以逗號分隔 -->
@@ -23,10 +23,10 @@
     <Path name="Vivaldi" type="chromium" exe="vivaldi.exe" enabled="true">C:\Users\me\AppData\Local\Vivaldi\User Data</Path>
   </CustomPaths>
   <CookieWhitelist>
-    <Domain>example.com</Domain>                  <!-- 清 Cookie 時保留此網域與其子網域 -->
+    <Domain>example.com</Domain>                  <!-- 可寫 example.com、*.example.com、網址或中文網域；保留該網域、子網域與上層網域 Cookie -->
   </CookieWhitelist>
   <SystemPaths minAgeHours="0">                   <!-- 只刪超過 N 小時未修改的檔案；0 = 全部（預設） -->
-    <Path>%TEMP%</Path>
+    <Path>%TEMP%</Path>                         <!-- 危險路徑一律拒絕，見 docs/spec.md -->
     <Exclude>*.lock</Exclude>                     <!-- 萬用字元 * ?，比對檔名或完整路徑 -->
   </SystemPaths>
   <Items>
@@ -40,3 +40,4 @@
 
 驗證規則：布林只接受 `true/false/1/0`；數值超出範圍會被夾住；格式錯誤、未知的 `type`、DTD、根節點不是 `BrowserCleaner` 一律視為異常
 （CLI 結束代碼 3；GUI 使用預設值並把原檔備份為 `browser_cleaner.xml.bad`）。未出現的節點沿用預設值。
+`CookieWhitelist` 只要有任一項目無法辨識，本次完全不清 Cookie，並計 1 次失敗。

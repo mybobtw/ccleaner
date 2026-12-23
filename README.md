@@ -58,14 +58,14 @@ build.bat test
 
 ## 使用
 
-不帶參數啟動 GUI。重複啟動會喚醒既有視窗。最小化按鈕縮到系統匣；右上 X 結束程式。
+不帶參數啟動 GUI。重複啟動會喚醒既有視窗。最小化按鈕縮到系統匣；右上 X 結束程式。GUI 開著或縮在系統匣時，`--run` 與排程照常可用；同一時間只會有一個清理在進行。
 
 CLI：
 
 | 選項 | 說明 |
 | --- | --- |
 | （無參數） | 啟動 GUI |
-| `--run` | 依 `browser_cleaner.xml` 執行清理 |
+| `--run` | 依 `browser_cleaner.xml` 執行清理；已儲存「僅預覽」時只預覽、不刪除 |
 | `--list` | 列出目標瀏覽器、Profile 與清理項目 |
 | `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp,runmru` 或自訂名稱 |
 | `--config <path>` | 指定設定檔 |
@@ -83,7 +83,7 @@ CLI：
 start /wait "" browser_cleaner.exe --run --quiet --browser temp --temp-days 7
 ```
 
-結束代碼：`0` 成功、`1` 部分失敗、`2` 重複執行、`3` 參數或 XML 異常。
+結束代碼：`0` 成功、`1` 部分失敗（含 Cookie 白名單有無法辨識的項目）、`2` 另一個清理正在進行、`3` 參數或 XML 異常。
 
 `browser_cleaner.exe` 是 GUI 子系統程式。在 cmd 內若要等待結束並取得 `%errorlevel%`：
 

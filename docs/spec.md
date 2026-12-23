@@ -31,9 +31,12 @@
 
 - **關閉瀏覽器**：`WM_CLOSE` → 等 `GracefulTimeoutMs` → Toolhelp32 找到的剩餘程序 `TerminateProcess` → 等 `ForceTimeoutMs`。`--dry-run`、`--no-kill`、`KillBrowsers=false` 不關閉。
 - **SQLite**：用系統 `winsqlite3.dll`（執行期載入，不需 SQLite 標頭／函式庫）。先建立同目錄 `<db>.tmp` 備份 → 單一交易執行；表或欄位不存在 (`no such ...`) 的語句略過；其他錯誤 → 還原備份。成功後刪 `.tmp`、`-wal`、`-shm`。鎖定 → 略過並計入「略過」。
-- **刪除安全**：永不跟隨 junction／symlink；`%TEMP%` 類路徑若為磁碟根目錄、使用者目錄、Windows、Program Files、AppData 等一律拒絕；`minAgeHours` 以最後修改時間判斷；`Exclude` 命中的檔案或資料夾整個跳過。
+- **刪除安全**：永不跟隨 junction／symlink；`%TEMP%` 類路徑中拒絕的路徑（先正規化：`/`、`.`、`..`、結尾的點、8.3 短檔名、junction、SUBST 磁碟）：磁碟根目錄；Windows（`Windows\Temp` 除外）與 Program Files 連同其子資料夾；使用者目錄、AppData（Local／Roaming／LocalLow）、ProgramData、Public、OneDrive、桌面／文件／下載／圖片／音樂／影片這些資料夾本身及其任何上層。其他子資料夾（含 `%LOCALAPPDATA%\Temp`）允許；`minAgeHours` 以最後修改時間判斷；`Exclude` 命中的檔案或資料夾整個跳過。
 - **容量統計**：刪檔 = 檔案大小；SQLite = 操作前後檔案大小差（`compact` 之前的 DELETE 不縮檔，由 `VACUUM` 釋出）；JSON/prefs = 文字縮減量；`--dry-run` 只統計將刪除的檔案，不估算資料庫。
-- **單一執行個體**：Mutex `Local\BrowserCleaner_SingleInstance_Mutex`。GUI 重複啟動 → 喚醒既有視窗（含縮在系統匣的）；`--run` 重複 → 結束代碼 2。`--help`/`--list` 不受限。
+- **單一執行個體**：Mutex `Local\BrowserCleaner_SingleInstance_Mutex` 只由 GUI 持有，重複啟動 → 喚醒既有視窗（含縮在系統匣的）。另有 `Local\BrowserCleaner_Clean_Mutex`，只在清理（含預覽）進行中由 GUI 工作執行緒或 `--run` 持有；取不到時 `--run` 結束代碼 2，GUI 顯示「另一個清理正在進行」。GUI 閒置時 `--run` 照常執行。`--help`/`--list` 不受限。
+- **僅預覽**：已儲存的 `DryRun=true` 對 GUI、`--run` 與排程一律只預覽，也不記錄 `RecentStats`。
+- **Cookie 白名單**：`*.`、前後的點、`http://` 等前綴、路徑、port 會先去除，中文網域轉 punycode。保留該網域、其子網域與上層網域的 Cookie；不含點的項目另保留 `<名稱>.*`。任一項目無法辨識 → 完全不清 Cookie、計 1 次失敗（結束代碼 1），摘要行附原因。
+- **設定檔寫入**：GUI 與 CLI 寫入前重新讀檔、只改自己的部分（GUI 改設定、清理改 `RecentStats`），並以 `Local\BrowserCleaner_Config_Mutex` 序列化。
 - **開機啟動**：`HKCU\...\Run\BrowserCleaner` = `"<exe>" --tray`。
 - **排程**：`schtasks.exe /Create /TN BrowserCleaner /TR "\"<exe>\" --run --quiet" /SC DAILY|WEEKLY [/D MON,...] /ST HH:MM /F`；停用時先 `/Query` 再 `/Delete`。按「儲存設定」或結束程式（有未套用變更時）才會套用。
 - **記錄**：`logs\cleaner_YYYYMMDD.log`（與設定檔同層，即 exe 同目錄），依 `LogRetentionDays` 清除舊檔。
@@ -52,8 +55,8 @@
 
 ## 已驗證（自動化／實測）
 
-- 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數。
-- CLI：`--help`、`--list`、錯誤參數（結束代碼 3）、`--dry-run` 對實機唯讀掃描、GUI 執行中 `--run` 回 2、第二個 GUI 回 0 並喚醒既有視窗。
+- 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數。
+- CLI：`--help`、`--list`、錯誤參數（結束代碼 3）、`--dry-run` 對實機唯讀掃描、持有 GUI 的 Mutex 或 GUI 閒置開著時 `--run` 回 0 並清理、持有清理 Mutex 時 `--run` 回 2 且不刪檔、`DryRun=true` 時 `--run` 不刪檔且不記錄、第二個 GUI 回 0 並喚醒既有視窗。
 - GUI：截圖確認版面、勾選／按鈕互動、預覽流程（忙碌 → 摘要）、折線圖、關閉時存檔。
 
 ## 待驗證

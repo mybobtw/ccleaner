@@ -1,6 +1,7 @@
 #pragma once
 // cleaner.h - cleaning engine: target resolution, deletes, SQLite/JSON edits, summaries.
 #include "config_xml.h"
+#include <windows.h>
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -22,6 +23,7 @@ struct Summary {
     uint32_t failed = 0;
     uint32_t dbOps = 0;    // databases / config files modified
     uint32_t ms = 0;
+    std::wstring note;  // extra warning appended to the summary line
 };
 
 struct BrowserTarget {
@@ -44,6 +46,11 @@ bool IsDangerousRoot(const std::wstring& path);
 std::string JsonRemoveStringKey(const std::string& t, const std::string& objKey, const std::string& key);
 std::string JsonEmptyObject(const std::string& t, const std::string& key);
 std::string RemovePrefLines(const std::string& t, const std::string& needle);
+// Held while a cleaning runs (GUI or CLI) so two never overlap. nullptr = another one is running. Release: CloseHandle.
+HANDLE TryCleanLock(const wchar_t* name = L"Local\\BrowserCleaner_Clean_Mutex");
+// Whitelist entry ("*.a.com", "https://a.com/x", IDN) -> bare ASCII domain; "" when it cannot be understood.
+std::string NormalizeDomain(const std::wstring& entry);
+// "" when any whitelist entry is not understood: then nothing may be deleted.
 std::string BuildCookieSql(const std::vector<std::wstring>& whitelist, bool firefox);
 
 std::vector<BrowserTarget> ResolveTargets(const Config& cfg);

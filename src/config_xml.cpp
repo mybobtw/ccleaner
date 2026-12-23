@@ -260,9 +260,17 @@ struct Writer {
 
 const wchar_t* B(bool v) { return v ? L"true" : L"false"; }
 
+// Serialises config file access between processes. Recursive on one thread, so nested use is fine.
+struct ConfigLock {
+    HANDLE h = CreateMutexW(nullptr, FALSE, L"Local\\BrowserCleaner_Config_Mutex");
+    ConfigLock() { if (h) WaitForSingleObject(h, 5000); }
+    ~ConfigLock() { if (h) { ReleaseMutex(h); CloseHandle(h); } }
+};
+
 }  // namespace
 
 LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err) {
+    ConfigLock lock;
     cfg = DefaultConfig();
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         err = L"找不到設定檔";
@@ -297,6 +305,7 @@ LoadResult LoadConfig(const std::wstring& path, Config& cfg, std::wstring& err) 
 }
 
 bool SaveConfig(const std::wstring& path, const Config& c, std::wstring& err) {
+    ConfigLock lock;
     try {
         Writer w;
         if (FAILED(w.doc.CreateInstance(__uuidof(Msx::DOMDocument60)))) { err = L"無法建立 MSXML6"; return false; }
@@ -381,6 +390,25 @@ bool SaveConfig(const std::wstring& path, const Config& c, std::wstring& err) {
         err = std::wstring(L"XML 例外: ") + e.ErrorMessage();
         return false;
     }
+}
+
+bool AppendStat(const std::wstring& path, Config& cfg, const StatRec& rec, std::wstring& err) {
+  ConfigLock lock;
+  Config disk;
+  std::wstring e;
+  if (LoadConfig(path, disk, e) != LoadResult::Ok) disk = cfg;
+  disk.stats.push_back(rec);
+  if (disk.stats.size() > 30) disk.stats.erase(disk.stats.begin(), disk.stats.end() - 30);
+  cfg.stats = disk.stats;
+  return SaveConfig(path, disk, err);
+}
+
+bool SaveSettings(const std::wstring& path, Config& cfg, std::wstring& err) {
+  ConfigLock lock;
+  Config disk;
+  std::wstring e;
+  if (LoadConfig(path, disk, e) == LoadResult::Ok) cfg.stats = disk.stats;
+  return SaveConfig(path, cfg, err);
 }
 
 std::wstring DefaultConfigPath() {

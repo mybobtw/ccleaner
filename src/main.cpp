@@ -1,5 +1,5 @@
 // main.cpp - entry point: argument parsing, CLI mode, GUI launch, single-instance guard.
-// Exit codes: 0 ok, 1 partial failure, 2 already running, 3 bad arguments / bad XML.
+// Exit codes: 0 ok, 1 partial failure, 2 another cleaning is running, 3 bad arguments / bad XML.
 #include "cleaner.h"
 #include "config_xml.h"
 #include "gui.h"
@@ -172,7 +172,7 @@ void PrintHelp() {
     Out(L"用法: browser_cleaner.exe [選項]");
     Out(L"");
     row(L"(無參數)", L"啟動圖形介面");
-    row(L"--run", L"依設定檔執行清理 (CLI)");
+    row(L"--run", L"依設定檔執行清理 (CLI)；已儲存「僅預覽」時只預覽");
     row(L"--list", L"列出目標瀏覽器與清理項目");
     row(L"--browser <id,...>", L"只處理指定目標 (edge,chrome,brave,opera,firefox,temp,runmru,自訂名稱)");
     row(L"--config <path>", L"指定設定檔 (.xml) 路徑");
@@ -188,7 +188,7 @@ void PrintHelp() {
     Out(L"結束代碼:");
     row(L"0", L"成功");
     row(L"1", L"部分失敗");
-    row(L"2", L"已有另一個執行個體");
+    row(L"2", L"另一個清理正在進行");
     row(L"3", L"參數或 XML 異常");
 }
 
@@ -237,7 +237,8 @@ int RunCli(const Args& a) {
     }
 
     Options o;
-    o.dryRun = a.dry; o.noKill = a.noKill; o.includeTemp = a.incTemp; o.skipTemp = a.skipTemp; o.only = a.browsers;
+    o.dryRun = a.dry || cfg.dryRun; o.noKill = a.noKill; o.includeTemp = a.incTemp; o.skipTemp = a.skipTemp; o.only = a.browsers;
+    if (cfg.dryRun && !a.dry && !a.quiet) Out(L"提示: 設定檔已啟用「僅預覽」，本次不會刪除");
     int pct = 0;
     LogFn log = [&](const std::wstring& m) {
         if (a.quiet) return;
@@ -253,14 +254,10 @@ int RunCli(const Args& a) {
     Summary s = RunClean(cfg, o, log, nullptr, prog);
     cfg.minAgeHours = savedAge;
     ClearBar();
-    std::wstring line = SummaryLine(s, a.dry);
+    std::wstring line = SummaryLine(s, o.dryRun);
     Out(line);
     WriteRunLog(path, line, cfg.logRetentionDays);
-    if (!a.dry && lr == LoadResult::Ok) {
-        cfg.stats.push_back({NowIso(), s.bytes});
-        if (cfg.stats.size() > 30) cfg.stats.erase(cfg.stats.begin(), cfg.stats.end() - 30);
-        SaveConfig(path, cfg, err);
-    }
+    if (!o.dryRun && lr == LoadResult::Ok) AppendStat(path, cfg, {NowIso(), s.bytes}, err);
     return s.failed > 0 ? kExitPartial : kExitOk;
 }
 
@@ -277,17 +274,19 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int) {
     const bool cli = a.run || a.list || a.help || !a.bad.empty();
 
     HANDLE mtx = nullptr;
-    if (!cli || a.run) {
+    if (a.run) {
+        mtx = TryCleanLock();  // an idle GUI does not hold it
+        if (!mtx) {
+            InitConsole();
+            Out(L"錯誤: 另一個清理正在進行");
+            FinishConsole();
+            CoUninitialize();
+            return kExitRunning;
+        }
+    } else if (!cli) {
         mtx = CreateMutexW(nullptr, FALSE, L"Local\\BrowserCleaner_SingleInstance_Mutex");
         if (mtx && GetLastError() == ERROR_ALREADY_EXISTS) {
             CloseHandle(mtx);
-            if (cli) {
-                InitConsole();
-                Out(L"錯誤: 另一個執行個體正在執行");
-                FinishConsole();
-                CoUninitialize();
-                return kExitRunning;
-            }
             WakeExistingWindow();
             CoUninitialize();
             return kExitOk;

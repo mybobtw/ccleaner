@@ -264,6 +264,9 @@ int Hit(int px, int py) {
 // ------------------------------------------------------------ actions
 
 void ShowWindowFront() {
+    Config disk;
+    std::wstring err;
+    if (LoadConfig(app.cfgPath, disk, err) == LoadResult::Ok) app.cfg.stats = app.saved.stats = disk.stats;
     ShowWindow(app.hwnd, SW_SHOW);
     SetForegroundWindow(app.hwnd);
     app.dirty = true;
@@ -278,7 +281,7 @@ void ApplySettings() {
     e.clear();
     app.cfg.dryRun = app.dryRun;
     app.cfg.chartPoints = app.chartN;
-    if (!SaveConfig(app.cfgPath, app.cfg, e)) { ok = false; err += e; }
+    if (!SaveSettings(app.cfgPath, app.cfg, e)) { ok = false; err += e; }
     if (ok) { app.saved = app.cfg; app.unsaved = false; app.settingsDirty = false; }
     Sync();
     SetStatus(ok ? L"已儲存至 " + app.cfgPath + L"，並套用排程與開機啟動" : L"儲存/套用失敗: " + err);
@@ -287,6 +290,13 @@ void ApplySettings() {
 void StartClean() {
     if (app.busy) return;
     if (app.worker.joinable()) app.worker.join();
+    HANDLE lock = TryCleanLock();
+    if (!lock) {
+        const wchar_t* m = L"另一個清理（排程或 CLI）正在進行，請稍後再試";
+        SetStatus(m);
+        app.tray.Balloon(L"未執行清理", m);
+        return;
+    }
     Options o;
     o.dryRun = app.saved.dryRun;  // only saved settings take effect
     Config copy = app.saved;
@@ -295,9 +305,10 @@ void StartClean() {
     app.pct = 0;
     SetStatus(std::wstring(o.dryRun ? L"預覽中…" : L"清理中…") + (app.unsaved ? L"（使用已儲存的設定，未儲存的變更不生效）" : L""));
     Sync();
-    app.worker = std::thread([copy, o]() {
+    app.worker = std::thread([copy, o, lock]() {
         Summary sm = RunClean(copy, o, [](const std::wstring& m) { SetStatus(m); }, &app.cancel,
                               [](int p) { app.pct = p; app.dirty = true; });
+        CloseHandle(lock);
         {
             std::lock_guard<std::mutex> lk(app.mu);
             app.last = sm;
@@ -318,13 +329,10 @@ void OnDone(bool dry) {
     app.lastDry = dry;
     std::wstring line = SummaryLine(sm, dry);
     if (!dry) {
-        for (Config* cp : {&app.cfg, &app.saved}) {
-            cp->stats.push_back({NowIso(), sm.bytes});
-            if (cp->stats.size() > 30) cp->stats.erase(cp->stats.begin(), cp->stats.end() - 30);
-        }
         std::wstring err;
-        // write the saved copy only: unsaved edits must not reach the file
-        if (!SaveConfig(app.cfgPath, app.saved, err)) line += L"  (設定檔寫入失敗: " + err + L")";
+        // appends to the file as it is now: unsaved edits stay out, records from CLI runs stay in
+        if (!AppendStat(app.cfgPath, app.saved, {NowIso(), sm.bytes}, err)) line += L"  (設定檔寫入失敗: " + err + L")";
+        app.cfg.stats = app.saved.stats;
     }
     WriteRunLog(app.cfgPath, line, app.cfg.logRetentionDays);
     SetStatus(line);

@@ -340,9 +340,9 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 - **滑鼠**：`WM_MOUSEMOVE` 更新 hover（`TrackMouseEvent(TME_LEAVE)` 負責離開）；按下記錄目標並 `SetCapture`；**放開時仍在同一元件上才觸發**。hover 於元件時游標為手形。
 - **鍵盤**：`Tab` / `Shift+Tab` 在可用元件間循環；`Space` 觸發焦點元件；`Enter`：焦點在按鈕/晶片時觸發它，否則等於「立即清理」。
 - **拖曳**：標題列空白處（`WM_NCHITTEST` → `HTCAPTION`）。
-- **儲存才生效**：畫面上的勾選、時間、天數、僅預覽、圖表範圍只改「工作中」的設定；按「儲存設定」才寫入 `browser_cleaner.xml`，並套用排程與開機啟動。未儲存時按鈕顯示「儲存設定 *」，狀態列提示「有未儲存的變更，按「儲存設定」才會生效」。「立即清理」、系統匣「立即清理」與排程只使用**已儲存**的設定；結束程式會捨棄未儲存的變更（不會自動存、也不會套用排程）。清理完成後的 `<RecentStats>` 只寫入已儲存的那份設定。
+- **儲存才生效**：畫面上的勾選、時間、天數、僅預覽、圖表範圍只改「工作中」的設定；按「儲存設定」才寫入 `browser_cleaner.xml`，並套用排程與開機啟動。未儲存時按鈕顯示「儲存設定 *」，狀態列提示「有未儲存的變更，按「儲存設定」才會生效」。「立即清理」、系統匣「立即清理」與排程只使用**已儲存**的設定；結束程式會捨棄未儲存的變更（不會自動存、也不會套用排程）。清理完成後重新讀檔、只附加 `<RecentStats>`（未儲存的變更不會寫入，CLI 的記錄也不會被蓋掉）。
 - **清理執行**：在背景執行緒進行；GUI 以計時器重畫。進度回報由 `RunClean` 的 `ProgressFn` 傳回；`WM_APP+2` 通知完成，主執行緒再更新摘要、`RecentStats`、記錄檔、氣泡。
-- **單一執行個體**：重複啟動 → 對既有視窗送註冊訊息 `BrowserCleaner_ShowMe`，既有視窗顯示並取得前景（即使縮在系統匣）。
+- **單一執行個體**：重複啟動 → 對既有視窗送註冊訊息 `BrowserCleaner_ShowMe`，既有視窗顯示並取得前景（即使縮在系統匣）。另有清理鎖 `Local\BrowserCleaner_Clean_Mutex`，GUI 與 `--run` 同一時間只有一個能清理；取不到時 GUI 顯示提示、不執行。
 - **`--tray`**：啟動後只建立系統匣圖示，不顯示視窗（開機啟動用）。
 
 ### 3.8 系統匣
@@ -379,7 +379,8 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 ### 4.2 刪除與安全
 
 - 永不跟隨 junction／symlink；唯讀屬性會先清除；鎖定或拒絕存取 → 計入「略過」，其他錯誤 → 計入「失敗」。
-- `%TEMP%` 類路徑拒絕：磁碟根目錄、使用者目錄、Windows、Program Files、ProgramData、AppData、LocalAppData、`C:\Users`、Public。
+- `%TEMP%` 類路徑中拒絕的路徑（先正規化：`/`、`.`、`..`、結尾的點、8.3 短檔名、junction、SUBST 磁碟）：磁碟根目錄；Windows（`Windows\Temp` 除外）與 Program Files 連同其子資料夾；使用者目錄、AppData（Local／Roaming／LocalLow）、ProgramData、Public、OneDrive、桌面／文件／下載／圖片／音樂／影片這些資料夾本身及其任何上層。其他子資料夾（含 `%LOCALAPPDATA%\Temp`）允許。
+- Cookie 白名單：可寫網域、`*.網域`、網址或中文網域；保留該網域、子網域與上層網域。任一項目無法辨識 → 完全不清 Cookie、計 1 次失敗。
 - `minAgeHours`（預設 **0** = 所有檔案；設 24 則只刪 24 小時以上未修改者）以最後修改時間判斷；`<Exclude>` 萬用字元（`*` `?`，不分大小寫）比對檔名或完整路徑，命中的檔案或資料夾整個跳過；根目錄保留。
 
 ### 4.3 SQLite
@@ -406,12 +407,12 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | 選項 | 說明 |
 | --- | --- |
 | （無參數） | 啟動 GUI |
-| `--run` | 依設定檔清理 |
+| `--run` | 依設定檔清理；已儲存「僅預覽」時只預覽 |
 | `--list` | 列出目標、Profile、是否已安裝、是否執行中，以及 15 個項目的預設與目前勾選 |
 | `--browser <id,...>` | 只處理指定目標：`edge chrome brave opera firefox temp runmru` 或自訂名稱（小寫、空白換底線） |
 | `--config <path>` | 指定設定檔 |
 | `--no-kill` | 不關閉瀏覽器 |
-| `--dry-run` | 只統計，不刪除、不修改 |
+| `--dry-run` | 只統計，不刪除、不修改（已儲存「僅預覽」時不加也一樣） |
 | `--include-temp` / `--skip-temp` | 強制清／略過 `%TEMP%`（不可同時） |
 | `--temp-days <N>` | 只清除 N 天前（最後修改時間）的暫存檔；`0` = 全部；只影響這一次，不改設定檔 |
 | `--quiet` | 只輸出摘要行 |
@@ -419,7 +420,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | `--help` / `-h` / `/?` | 說明 |
 
 - 輸出：呼叫 `SetConsoleOutputCP(CP_UTF8)`；`--help` 以顯示寬度（CJK 算 2 欄）對齊；每行記錄前綴 `[ 45%]` 進度（`--quiet` 不輸出）。
-- 結束代碼：`0` 成功；`1` 部分失敗（有錯誤）；`2` GUI 或另一個 `--run` 正在執行；`3` 參數錯誤（含 `--temp-days` 不是 0–365 的整數）、`--include-temp` 與 `--skip-temp` 並用、修飾選項未搭配 `--run`、未知目標 ID、XML 異常。
+- 結束代碼：`0` 成功；`1` 部分失敗（有錯誤，含 Cookie 白名單有無法辨識的項目）；`2` 另一個清理正在進行（GUI 閒置開著不算）；`3` 參數錯誤（含 `--temp-days` 不是 0–365 的整數）、`--include-temp` 與 `--skip-temp` 並用、修飾選項未搭配 `--run`、未知目標 ID、XML 異常。
 - 修飾選項（`--dry-run` 等）必須搭配 `--run`（`--list` 容許 `--browser`）。
 - **GUI 子系統**：用 `AttachConsole(ATTACH_PARENT_PROCESS)` 輸出；cmd 不會等待，所以輸出完畢後對父主控台補送一次 Enter 讓提示字元重繪（重新導向時不補送）。要取得 `%errorlevel%` 請用 `start /wait "" browser_cleaner.exe --run`。
 
@@ -461,6 +462,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 
 - 每次**真正清理**完成（GUI「立即清理」或 CLI `--run`）新增一筆：`time` = 完成時間（本地時間 ISO）、`bytes` = 釋放容量。
 - `--dry-run`／「僅預覽」不記錄。
+- 寫入前重新讀檔再附加，GUI 與 CLI 的記錄、設定互不覆蓋。
 - 最多保留 30 筆（超過刪最舊）；圖上畫最後 7 或 14 筆（`ChartPoints`）。
 - 重置圖表：刪掉 `<Run>` 行或整個 `browser_cleaner.xml`。
 
@@ -487,7 +489,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 ```
 
 - `build.bat`：`vswhere` 找 MSVC → `vcvars64`；`rc` 編 `src\app.rc`；`cl /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE`；連結 `/SUBSYSTEM:WINDOWS`；若 exe 正在執行會拒絕建置。檔案為 CRLF、訊息為 ASCII。
-- 測試（104 項）：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
+- 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
 - 簽章：自簽憑證 `CN=Browser Cleaner (self-signed)`（RSA 3072／SHA-256／5 年，指紋 `0EC8FB2AB6D15CCF570454BFF1DAB68746EF5EAD`，私鑰不可匯出），`signtool` 簽署、不加時間戳記。自簽憑證不被 Windows 信任，驗證會顯示「不受信任的根憑證」。詳見 [signing.md](signing.md)。
 
 ---

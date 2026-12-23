@@ -7,6 +7,7 @@
 #include "../src/util.h"
 #include <windows.h>
 #include <objbase.h>
+#include <shlobj.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -85,6 +86,27 @@ static void TestDanger() {
     CHECK(IsDangerousRoot(ExpandEnv(L"%USERPROFILE%")));
     CHECK(IsDangerousRoot(ExpandEnv(L"%SystemRoot%") + L"\\"));
     CHECK(!IsDangerousRoot(ExpandEnv(L"%USERPROFILE%") + L"\\AppData\\Local\\Temp"));
+
+    const std::wstring win = ExpandEnv(L"%SystemRoot%"), prof = ExpandEnv(L"%USERPROFILE%"), pf = ExpandEnv(L"%ProgramFiles%");
+    std::wstring fwd = win;
+    for (auto& ch : fwd) if (ch == L'\\') ch = L'/';
+    wchar_t shortPf[MAX_PATH] = {}, docs[MAX_PATH] = {};
+    CHECK(GetShortPathNameW(pf.c_str(), shortPf, MAX_PATH) > 0);
+    CHECK(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, docs) == S_OK);
+    for (const std::wstring& p : {std::wstring(L"C:"), fwd, win + L"\\System32", win + L"\\System32\\..",
+                                  win + L"\\Temp\\..\\System32", win + L".", L"\\\\?\\" + win, pf + L"\\Common Files",
+                                  std::wstring(shortPf), prof + L"\\..", prof + L"\\AppData", prof + L"\\Documents",
+                                  prof + L"\\Desktop", prof + L"\\Downloads", std::wstring(docs)}) {
+        if (!IsDangerousRoot(p)) wprintf(L"not refused: %ls\n", p.c_str());
+        CHECK(IsDangerousRoot(p));
+    }
+    std::wstring rootFwd = g_root;
+    for (auto& ch : rootFwd) if (ch == L'\\') ch = L'/';
+    for (const std::wstring& p : {ExpandEnv(L"%TEMP%"), ExpandEnv(L"%LOCALAPPDATA%\\Temp"), win + L"\\Temp",
+                                  win + L"_bc_none", g_root, rootFwd}) {
+        if (IsDangerousRoot(p)) wprintf(L"not allowed: %ls\n", p.c_str());
+        CHECK(!IsDangerousRoot(p));
+    }
 }
 
 static void TestJson() {
@@ -106,10 +128,19 @@ static void TestJson() {
 
 static void TestCookieSql() {
     CHECK_EQ_S(BuildCookieSql({}, false), "DELETE FROM cookies");
-    std::string s = BuildCookieSql({L"Example.com", L".keep.org", L"bad';drop table x;--"}, false);
+    std::string s = BuildCookieSql({L"Example.com", L".keep.org"}, false);
     CHECK(s.find("host_key='example.com'") != std::string::npos);
     CHECK(s.find("host_key LIKE '%.keep.org'") != std::string::npos);
-    CHECK(s.find("drop") == std::string::npos);
+    CHECK_EQ_S(BuildCookieSql({L"Example.com", L".keep.org", L"bad';drop table x;--"}, false), "");
+    CHECK_EQ_S(NormalizeDomain(L"*.google.com"), "google.com");
+    CHECK_EQ_S(NormalizeDomain(L"https://google.com"), "google.com");
+    CHECK_EQ_S(NormalizeDomain(L"https://Google.com:443/a?b"), "google.com");
+    CHECK_EQ_S(NormalizeDomain(L"google.com."), "google.com");
+    CHECK_EQ_S(NormalizeDomain(L"b\u00FCcher.example"), "xn--bcher-kva.example");
+    for (const wchar_t* bad : {L"*", L"goo*le.com", L"a.com, b.com", L"https://", L"a..com", L"fa\u00DF.de", L""})
+        CHECK_EQ_S(NormalizeDomain(bad), "");
+    CHECK(BuildCookieSql({L"www.google.com"}, false).find("host_key='.google.com'") != std::string::npos);
+    CHECK(BuildCookieSql({L"google"}, false).find("LIKE 'google.%'") != std::string::npos);
     CHECK(BuildCookieSql({L"a.com"}, true).find("FROM moz_cookies WHERE NOT (host='a.com'") != std::string::npos);
 }
 
@@ -158,6 +189,42 @@ static void TestConfig() {
     CHECK(LoadConfig(g_root + L"\\clamp.xml", m, err) == LoadResult::Ok && m.logRetentionDays == 3650);
     Put(g_root + L"\\dtd.xml", "<!DOCTYPE x [<!ENTITY e \"v\">]><BrowserCleaner/>");
     CHECK(LoadConfig(g_root + L"\\dtd.xml", m, err) == LoadResult::Invalid);
+}
+
+static void TestCleanLock() {
+    // private name: never collides with a real run
+    std::wstring name = L"Local\\BrowserCleanerTest_Clean_" + std::to_wstring(GetCurrentProcessId());
+    HANDLE a = TryCleanLock(name.c_str());
+    CHECK(a != nullptr);
+    CHECK(TryCleanLock(name.c_str()) == nullptr);
+    if (a) CloseHandle(a);
+    HANDLE b = TryCleanLock(name.c_str());
+    CHECK(b != nullptr);
+    if (b) CloseHandle(b);
+}
+
+static void TestConfigMerge() {
+    std::wstring f = g_root + L"\\merge.xml", err;
+    CHECK(SaveConfig(f, DefaultConfig(), err));
+    Config gui, cli, disk;
+    CHECK(LoadConfig(f, gui, err) == LoadResult::Ok);
+    CHECK(LoadConfig(f, cli, err) == LoadResult::Ok);
+    CHECK(AppendStat(f, cli, {L"t", 111}, err));
+    gui.minAgeHours = 72;
+    CHECK(SaveSettings(f, gui, err));
+    CHECK(gui.stats.size() == 1 && gui.stats[0].bytes == 111);
+    CHECK(AppendStat(f, cli, {L"t", 222}, err));  // cli is stale
+    CHECK(LoadConfig(f, disk, err) == LoadResult::Ok && disk.minAgeHours == 72 && disk.stats.size() == 2);
+    CHECK(AppendStat(f, gui, {L"t", 333}, err));
+    CHECK(gui.stats.size() == 3);
+    for (int i = 0; i < 40; i++) CHECK(AppendStat(f, cli, {L"t", 1000ull + i}, err));
+    CHECK(LoadConfig(f, disk, err) == LoadResult::Ok && disk.stats.size() == 30 && disk.stats.back().bytes == 1039);
+
+    std::wstring n = g_root + L"\\merge_new.xml";
+    Config fresh = DefaultConfig();
+    fresh.minAgeHours = 24;
+    CHECK(AppendStat(n, fresh, {L"t", 1}, err));
+    CHECK(LoadConfig(n, disk, err) == LoadResult::Ok && disk.minAgeHours == 24 && disk.stats.size() == 1);
 }
 
 static void TestSql() {
@@ -288,6 +355,12 @@ static void TestRunClean() {
     CHECK(sd.bytes >= 5000 + 3000 + 2000 && sd.files >= 3);
     CHECK(IsFileW(prof + L"\\Cache\\a.bin") && IsFileW(tmp + L"\\old.txt") && Count(prof + L"\\History", "SELECT COUNT(*) FROM urls") == 1);
 
+    // a saved "preview only" wins over the options
+    cfg.dryRun = true;
+    RunClean(cfg, Options(), nullptr);
+    CHECK(IsFileW(prof + L"\\Cache\\a.bin") && IsFileW(tmp + L"\\old.txt"));
+    cfg.dryRun = false;
+
     // real run: cookies + passwords unchecked
     Summary s = RunClean(cfg, Options(), nullptr);
     CHECK(s.failed == 0);
@@ -315,6 +388,16 @@ static void TestRunClean() {
     CHECK(!IsFileW(prof + L"\\Login Data"));
     CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 3);
     CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies WHERE host_key='.other.com'") == 0);
+
+    // an entry that is not understood: no cookie is deleted, the run counts a failure
+    cfg.cookieWhitelist = {L"keep.com", L"*"};
+    Summary s3 = RunClean(cfg, Options(), nullptr);
+    CHECK(s3.failed == 1);
+    CHECK(SummaryLine(s3, false).find(L"\u767D\u540D\u55AE") != std::wstring::npos);
+    CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 3);
+    cfg.cookieWhitelist = {L"https://www.keep.com/login"};
+    RunClean(cfg, Options(), nullptr);
+    CHECK(Count(prof + L"\\Network\\Cookies", "SELECT COUNT(*) FROM cookies") == 2);
 
     // --skip-temp / --include-temp overrides + only filter
     Mk(tmp + L"\\d2");
@@ -421,7 +504,9 @@ int main(int argc, char** argv) {
     TestDanger();
     TestJson();
     TestCookieSql();
+    TestCleanLock();
     TestConfig();
+    TestConfigMerge();
     TestSql();
     TestProcess();
     TestSchtasks();

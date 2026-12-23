@@ -3,9 +3,12 @@
 #include "sqlite_helper.h"
 #include "util.h"
 #include <windows.h>
+#include <shlobj.h>
 #include <algorithm>
 #include <cstdio>
 #include <cwchar>
+
+#pragma comment(lib, "normaliz.lib")
 
 namespace {
 
@@ -301,7 +304,11 @@ void ApplyTarget(Ctx& c, const Tgt& t, const std::wstring& base, bool firefox) {
         case Op::Dir: DelDirTop(c, p); break;
         case Op::Sql: DoSql(c, p, SplitBar(t.a), false); break;
         case Op::Vacuum: DoSql(c, p, {}, true); break;
-        case Op::Cookies: DoSql(c, p, {BuildCookieSql(c.cfg->cookieWhitelist, firefox)}, false); break;
+        case Op::Cookies: {
+            std::string sql = BuildCookieSql(c.cfg->cookieWhitelist, firefox);
+            if (!sql.empty()) DoSql(c, p, {sql}, false);  // empty: reported once in RunClean
+            break;
+        }
         case Op::JsonKey: {
             std::string objKey = t.a, key = t.b;
             EditTextFile(c, p, [&](const std::string& in) { return JsonRemoveStringKey(in, objKey, key); });
@@ -373,18 +380,64 @@ std::wstring ExpandEnv(const std::wstring& s) {
     return r;
 }
 
-bool IsDangerousRoot(const std::wstring& path) {
-    std::wstring p = path;
-    while (p.size() > 3 && (p.back() == L'\\' || p.back() == L'/')) p.pop_back();
-    if (p.size() <= 3) return true;  // "C:" "C:\" or empty
-    static const wchar_t* vars[] = {L"%USERPROFILE%", L"%SystemRoot%", L"%windir%", L"%ProgramFiles%",
-                                    L"%ProgramFiles(x86)%", L"%ProgramData%", L"%APPDATA%", L"%LOCALAPPDATA%",
-                                    L"%SystemDrive%\\Users", L"%PUBLIC%"};
-    for (auto v : vars) {
-        std::wstring e = ExpandEnv(v);
-        while (e.size() > 3 && (e.back() == L'\\' || e.back() == L'/')) e.pop_back();
-        if (e != v && _wcsicmp(e.c_str(), p.c_str()) == 0) return true;
+HANDLE TryCleanLock(const wchar_t* name) {
+    HANDLE h = CreateMutexW(nullptr, FALSE, name);
+    if (h && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(h); h = nullptr; }
+    return h;
+}
+
+namespace {
+// Absolute long form. GetFullPathName resolves '/', '.', '..' and trailing dots; opening the folder also resolves
+// 8.3 names, junctions and SUBST drives (skipped when it cannot be opened).
+std::wstring CanonPath(const std::wstring& path) {
+    std::wstring buf(32768, L'\0');
+    const DWORD cap = (DWORD)buf.size();
+    DWORD n = GetFullPathNameW(path.c_str(), cap, &buf[0], nullptr);
+    std::wstring p = buf.substr(0, n < cap ? n : 0);
+    HANDLE h = CreateFileW(p.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        n = GetFinalPathNameByHandleW(h, &buf[0], cap, VOLUME_NAME_DOS);
+        CloseHandle(h);
+        if (n > 0 && n < cap) p = buf.substr(0, n);
+        if (p.compare(0, 4, L"\\\\?\\") == 0) p.erase(0, 4);
     }
+    while (p.size() > 3 && p.back() == L'\\') p.pop_back();
+    return p;
+}
+// p is root itself or something below it
+bool IsUnder(const std::wstring& p, const std::wstring& root) {
+    return _wcsnicmp(p.c_str(), root.c_str(), root.size()) == 0 && (p.size() == root.size() || p[root.size()] == L'\\');
+}
+}  // namespace
+
+bool IsDangerousRoot(const std::wstring& path) {
+    std::wstring raw = path;
+    while (raw.size() > 3 && (raw.back() == L'\\' || raw.back() == L'/')) raw.pop_back();
+    if (raw.size() <= 3) return true;  // "C:" "C:\" or empty; "C:" must not be resolved to the current directory
+    const std::wstring p = CanonPath(path);
+    if (p.size() <= 3) return true;
+    if (IsUnder(p, CanonPath(ExpandEnv(L"%SystemRoot%\\Temp")))) return false;
+    // system trees: the folder and everything below it
+    for (const wchar_t* v : {L"%SystemRoot%", L"%ProgramFiles%", L"%ProgramFiles(x86)%"}) {
+        std::wstring e = ExpandEnv(v);
+        if (e != v && IsUnder(p, CanonPath(e))) return true;
+    }
+    // user and shared data: the folder itself and anything above it
+    std::vector<std::wstring> keep;
+    for (const wchar_t* v : {L"%USERPROFILE%", L"%PUBLIC%", L"%ProgramData%", L"%APPDATA%", L"%LOCALAPPDATA%",
+                             L"%USERPROFILE%\\AppData\\LocalLow", L"%OneDrive%", L"%USERPROFILE%\\Desktop",
+                             L"%USERPROFILE%\\Documents", L"%USERPROFILE%\\Downloads", L"%USERPROFILE%\\Pictures",
+                             L"%USERPROFILE%\\Music", L"%USERPROFILE%\\Videos"}) {
+        std::wstring e = ExpandEnv(v);
+        if (e != v) keep.push_back(e);
+    }
+    // the same folders when redirected (OneDrive, another drive)
+    for (int id : {CSIDL_DESKTOPDIRECTORY, CSIDL_PERSONAL, CSIDL_MYPICTURES, CSIDL_MYMUSIC, CSIDL_MYVIDEO}) {
+        wchar_t buf[MAX_PATH];
+        if (SHGetFolderPathW(nullptr, id, nullptr, SHGFP_TYPE_CURRENT, buf) == S_OK) keep.push_back(buf);
+    }
+    for (auto& k : keep) if (IsUnder(CanonPath(k), p)) return true;
     return false;
 }
 
@@ -489,24 +542,49 @@ std::string RemovePrefLines(const std::string& t, const std::string& needle) {
     return out;
 }
 
-std::string BuildCookieSql(const std::vector<std::wstring>& wl, bool firefox) {
-    const char* tbl = firefox ? "moz_cookies" : "cookies";
-    const char* col = firefox ? "host" : "host_key";
-    std::string cond;
-    for (auto w : wl) {
-        std::string d;
-        w = ToLowerW(w);
-        while (!w.empty() && w[0] == L'.') w.erase(0, 1);
-        bool ok = !w.empty();
-        for (wchar_t ch : w) {
-            if ((ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9') || ch == L'.' || ch == L'-') d += (char)ch;
-            else ok = false;
-        }
-        if (!ok) continue;
-        if (!cond.empty()) cond += " OR ";
-        cond += std::string(col) + "='" + d + "' OR " + col + "='." + d + "' OR " + col + " LIKE '%." + d + "'";
+std::string NormalizeDomain(const std::wstring& entry) {
+    const size_t npos = std::wstring::npos;
+    std::wstring w = ToLowerW(entry);
+    size_t p = w.find(L"://");
+    if (p != npos) w.erase(0, p + 3);
+    p = w.find_first_of(L"/?#");
+    if (p != npos) w.erase(p);
+    p = w.find(L':');  // port
+    if (p != npos && p + 1 < w.size() && w.find_first_not_of(L"0123456789", p + 1) == npos) w.erase(p);
+    while (!w.empty() && (w[0] == L'.' || w.compare(0, 2, L"*.") == 0)) w.erase(0, w[0] == L'.' ? 1 : 2);
+    while (!w.empty() && w.back() == L'.') w.pop_back();
+    if (std::any_of(w.begin(), w.end(), [](wchar_t ch) { return ch > 127; })) {
+        // IdnToAscii (IDNA2003) maps these four differently from browsers: do not guess
+        if (w.find_first_of(L"\u00DF\u03C2\u200C\u200D") != npos) return std::string();
+        wchar_t a[256];
+        int n = IdnToAscii(0, w.c_str(), (int)w.size(), a, 256);
+        w.assign(a, n > 0 ? (size_t)n : 0);
     }
-    std::string sql = std::string("DELETE FROM ") + tbl;
+    std::string d;
+    for (wchar_t ch : w) {
+        bool ok = (ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9') || ch == L'.' || ch == L'-' || ch == L'_';
+        if (!ok) return std::string();
+        d += (char)ch;
+    }
+    return d.find("..") == std::string::npos ? d : std::string();
+}
+
+std::string BuildCookieSql(const std::vector<std::wstring>& wl, bool firefox) {
+    const std::string col = firefox ? "host" : "host_key";
+    const size_t npos = std::string::npos;
+    std::string cond;
+    for (auto& w : wl) {
+        const std::string d = NormalizeDomain(w);
+        if (d.empty()) return std::string();
+        if (!cond.empty()) cond += " OR ";
+        cond += col + "='" + d + "' OR " + col + "='." + d + "' OR " + col + " LIKE '%." + d + "'";
+        // a site also uses its parents' domain cookies: "www.google.com" needs ".google.com"
+        for (size_t i = d.find('.'); i != npos && d.find('.', i + 1) != npos; i = d.find('.', i + 1))
+            cond += " OR " + col + "='" + d.substr(i) + "'";
+        // no dot ("google", "nas"): keep both the bare host and google.<anything>
+        if (d.find('.') == npos) cond += " OR " + col + " LIKE '" + d + ".%' OR " + col + " LIKE '%." + d + ".%'";
+    }
+    std::string sql = std::string("DELETE FROM ") + (firefox ? "moz_cookies" : "cookies");
     if (!cond.empty()) sql += " WHERE NOT (" + cond + ")";
     return sql;
 }
@@ -596,8 +674,9 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     Summary s;
     ULONGLONG t0 = GetTickCount64();
     Ctx c;
-    c.s = &s; c.dry = opt.dryRun; c.cancel = cancel; c.log = &log; c.cfg = &cfg;
-    const std::wstring tag = opt.dryRun ? L"[預覽] " : L"";
+    const bool dry = opt.dryRun || cfg.dryRun;  // a saved "preview only" always wins
+    c.s = &s; c.dry = dry; c.cancel = cancel; c.log = &log; c.cfg = &cfg;
+    const std::wstring tag = dry ? L"[預覽] " : L"";
 
     bool tempOn;
     if (opt.skipTemp) tempOn = false;
@@ -641,7 +720,7 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     report();
 
     // 1. close running browsers
-    if (!opt.noKill && !opt.dryRun && cfg.killBrowsers) {
+    if (!opt.noKill && !dry && cfg.killBrowsers) {
         for (auto& t : sel) {
             if (t.exe.empty() || !IsProcessRunning(t.exe)) continue;
             Say(c, tag + L"關閉 " + t.label + L" (" + t.exe + L")");
@@ -650,9 +729,20 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
             else Say(c, L"  已關閉 " + std::to_wstring(r.found) + L" 個程序 (正常 " + std::to_wstring(r.graceful) +
                         L"，強制 " + std::to_wstring(r.forced) + L")");
         }
-    } else if (opt.dryRun) {
+    } else if (dry) {
         for (auto& t : sel)
             if (!t.exe.empty() && IsProcessRunning(t.exe)) Say(c, tag + t.label + L" 執行中，不會關閉");
+    }
+
+    if (!sel.empty() && cfg.ItemChecked(L"cookies")) {
+        std::wstring bad;
+        for (auto& d : cfg.cookieWhitelist)
+            if (NormalizeDomain(d).empty()) bad += (bad.empty() ? L"" : L", ") + d;
+        if (!bad.empty()) {
+            s.failed++;
+            s.note = L"未清除 Cookie，白名單有無法辨識的網域: " + bad;
+            Say(c, L"  [錯誤] " + s.note);
+        }
     }
 
     // 2. browser data
@@ -695,7 +785,7 @@ Summary RunClean(const Config& cfg, const Options& opt, const LogFn& log, const 
     // 3. Run dialog history (HKCU RunMRU)
     if (mruOn && !Cancelled(c)) {
         int failed = 0;
-        int n = ClearRunMru(opt.dryRun, &failed);
+        int n = ClearRunMru(dry, &failed);
         s.dbOps += (uint32_t)n;
         s.failed += (uint32_t)failed;
         done++;
@@ -739,7 +829,7 @@ std::wstring SummaryLine(const Summary& s, bool dry) {
     swprintf(buf, 256, L"%ls摘要: %ls %ls | 檔案 %u | 略過 %u | 失敗 %u | 資料庫/設定 %u | 耗時 %.2f s",
              dry ? L"[DRY-RUN] " : L"", dry ? L"可釋放" : L"已釋放", FormatBytes(s.bytes).c_str(), s.files,
              s.skipped, s.failed, s.dbOps, s.ms / 1000.0);
-    return buf;
+    return s.note.empty() ? std::wstring(buf) : buf + (L" | " + s.note);
 }
 
 std::wstring NowIso() {
