@@ -26,6 +26,8 @@
 | forms | 儲存的表單資訊 | 不勾 | `Web Data` 的 autofill 表（不含信用卡） | `formhistory.sqlite` |
 | bookmarkbak | 書籤備份 | 不勾 | `Bookmarks.bak` | `bookmarkbackups` |
 | cookies | Cookie | 不勾 | `Network\Cookies`、`Cookies`，套用白名單 | `cookies.sqlite`，套用白名單 |
+| clipboard | 剪貼簿 | 不勾 | 與瀏覽器無關：清除目前的剪貼簿內容（不清 Win+V 剪貼簿歷程記錄） | 同左 |
+| recyclebin | 資源回收筒 | 不勾 | 與瀏覽器無關：清空所有磁碟的資源回收筒，無法復原 | 同左 |
 
 ## 行為
 
@@ -33,6 +35,9 @@
 - **SQLite**：用系統 `winsqlite3.dll`（執行期載入，不需 SQLite 標頭／函式庫）。先建立同目錄 `<db>.tmp` 備份 → 單一交易執行；表或欄位不存在 (`no such ...`) 的語句略過；其他錯誤 → 還原備份。成功後刪 `.tmp`、`-wal`、`-shm`。鎖定 → 略過並計入「略過」。
 - **刪除安全**：永不跟隨 junction／symlink；`%TEMP%` 類路徑中拒絕的路徑（先正規化：`/`、`.`、`..`、結尾的點、8.3 短檔名、junction、SUBST 磁碟）：磁碟根目錄；Windows（`Windows\Temp` 除外）與 Program Files 連同其子資料夾；使用者目錄、AppData（Local／Roaming／LocalLow）、ProgramData、Public、OneDrive、桌面／文件／下載／圖片／音樂／影片這些資料夾本身及其任何上層。其他子資料夾（含 `%LOCALAPPDATA%\Temp`）允許；`minAgeHours` 以最後修改時間判斷；`Exclude` 命中的檔案或資料夾整個跳過。
 - **容量統計**：刪檔 = 檔案大小；SQLite = 操作前後檔案大小差（`compact` 之前的 DELETE 不縮檔，由 `VACUUM` 釋出）；JSON/prefs = 文字縮減量；`--dry-run` 只統計將刪除的檔案，不估算資料庫。
+- **剪貼簿**：被其他程式占用時重試約 0.5 秒，仍無法開啟 → 略過。
+- **資源回收筒**：先查詢，空的就不動作；項目數計入「檔案」（一個資料夾算一項），大小計入釋放容量；清空不顯示確認視窗。
+- **剪貼簿／資源回收筒的預覽與排程**：預覽只查詢、不清除；排程執行需以登入中的使用者身分執行才有作用。
 - **單一執行個體**：Mutex `Local\BrowserCleaner_SingleInstance_Mutex` 只由 GUI 持有，重複啟動 → 喚醒既有視窗（含縮在系統匣的）。另有 `Local\BrowserCleaner_Clean_Mutex`，只在清理（含預覽）進行中由 GUI 工作執行緒或 `--run` 持有；取不到時 `--run` 結束代碼 2，GUI 顯示「另一個清理正在進行」。GUI 閒置時 `--run` 照常執行。`--help`/`--list` 不受限。
 - **僅預覽**：已儲存的 `DryRun=true` 對 GUI、`--run` 與排程一律只預覽，也不記錄 `RecentStats`。
 - **Cookie 白名單**：`*.`、前後的點、`http://` 等前綴、路徑、port 會先去除，中文網域轉 punycode。保留該網域、其子網域與上層網域的 Cookie；不含點的項目另保留 `<名稱>.*`。任一項目無法辨識 → 完全不清 Cookie、計 1 次失敗（結束代碼 1），摘要行附原因。
@@ -55,12 +60,14 @@
 
 ## 已驗證（自動化／實測）
 
-- 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數。
+- 單元與夾具測試（`build.bat test`）：容量格式、萬用字元、危險路徑、JSON/prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理流程（含 `--dry-run`、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`）、關閉程序（正常／強制）、`schtasks` 參數、剪貼簿與資源回收筒（以假物件做單元測試）。
 - CLI：`--help`、`--list`、錯誤參數（結束代碼 3）、`--dry-run` 對實機唯讀掃描、持有 GUI 的 Mutex 或 GUI 閒置開著時 `--run` 回 0 並清理、持有清理 Mutex 時 `--run` 回 2 且不刪檔、`DryRun=true` 時 `--run` 不刪檔且不記錄、第二個 GUI 回 0 並喚醒既有視窗。
 - GUI：截圖確認版面、勾選／按鈕互動、預覽流程（忙碌 → 摘要）、折線圖。
 
 ## 待驗證
 
+- 剪貼簿與資源回收筒的**實際清除**：尚未在實機執行（只做過假物件測試與 `--dry-run`）。
+- 排程執行（含鎖定畫面時）清除剪貼簿與資源回收筒是否正常。
 - **對真實瀏覽器的實際刪除／修改**：尚未在真實 Profile 上執行（只做過 `--dry-run`）。Firefox `places.sqlite` 的直接 SQL 刪除、Chromium `Preferences` 編輯與 Cookie 白名單，建議先在測試 Profile 上驗證瀏覽器重啟後行為正常。
 - 排程（`schtasks`）與開機啟動的實際建立／刪除：只測過參數組裝，未在實機建立工作。
 - 多螢幕混合 DPI 拖曳（`WM_DPICHANGED` 重建快取）。

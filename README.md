@@ -2,7 +2,7 @@
 
 <img src="assets/logo.png" alt="logo" width="128">
 
-Windows 原生工具（MSVC C++17 / Win32 / GDI+ / x64）。清理 Edge、Chrome、Brave、Opera、Firefox 與使用者 `%TEMP%`。
+Windows 原生工具（MSVC C++17 / Win32 / GDI+ / x64）。清理 Edge、Chrome、Brave、Opera、Firefox、使用者 `%TEMP%`、剪貼簿與資源回收筒。
 GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 
 - 作者：嘸用
@@ -11,7 +11,8 @@ GUI 與 CLI 共用同一個 `browser_cleaner.exe`。
 
 ## 功能
 
-- 16 個清理項目（歷程、快取、工作階段、Cookie、密碼、當機報告、「執行」(Win+R) 歷史記錄…），可個別勾選；預設值見 [spec](docs/spec.md)。
+- 18 個清理項目（歷程、快取、工作階段、Cookie、密碼、當機報告、「執行」(Win+R) 歷史記錄、剪貼簿、資源回收筒…），可個別勾選；預設值見 [spec](docs/spec.md)。
+- 剪貼簿與資源回收筒預設不勾。清空資源回收筒包含所有磁碟，無法復原；剪貼簿只清目前內容，不清 Win+V 剪貼簿歷程記錄。
 - 多 Profile（Chromium 系 `Default`／`Profile *`、Firefox 全部）與自訂路徑；未安裝的瀏覽器灰色不可勾。
 - `%TEMP%` 清理可指定「暫存檔天數」（全部／1／3／7／14／30／60／90／180／365 天），預設全清。
 - 清理中顯示百分比進度（GUI 進度條、CLI 主控台進度條）。
@@ -54,7 +55,7 @@ cl /nologo /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE ^
 build.bat test
 ```
 
-測試只在 `%TEMP%\bc_test_<pid>` 內建立夾具，不碰真實瀏覽器資料與真實 `%TEMP%`。
+測試只在 `%TEMP%\bc_test_<pid>` 內建立夾具，不碰真實瀏覽器資料與真實 `%TEMP%`；剪貼簿與資源回收筒以假物件（fake）取代。
 
 ## 使用
 
@@ -67,7 +68,7 @@ CLI：
 | （無參數） | 啟動 GUI |
 | `--run` | 依 `browser_cleaner.xml` 執行清理；已儲存「僅預覽」時只預覽、不刪除 |
 | `--list` | 列出目標瀏覽器、Profile 與清理項目 |
-| `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp,runmru` 或自訂名稱 |
+| `--browser <id,...>` | 只處理指定目標：`edge,chrome,brave,opera,firefox,temp,runmru,clipboard,recyclebin` 或自訂名稱 |
 | `--config <path>` | 指定設定檔 |
 | `--no-kill` | 不關閉瀏覽器，被鎖定的檔案略過 |
 | `--dry-run` | 只統計，不刪除、不修改 |

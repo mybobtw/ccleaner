@@ -68,6 +68,7 @@
 | 51 | 修掉第 272 行的「變更立即存檔」 | 改為按「儲存設定」才生效（commit `9daf576`） |
 | 52 | commit and push github , release | 發布 `v20261223_081945` |
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
+| 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
 
 自動模式的權限授權（你貼的「Permission granted for this exact command only…」）不算提示，沒有列入。第 2 項的原始規格見下一節。
 
@@ -143,6 +144,6 @@ browser_cleaner/
 - 設定生效方式：原本每次變更即時存檔；改為按「儲存設定」才生效（第 39 項）。
 - `%TEMP%` 預設清理範圍：改為全部檔案，並新增天數選項（第 12、23、25 項）。
 - 單一執行個體：原規格 CLI 回傳 `2`；改為只有另一個清理進行中才回傳 `2`（第 46 項）。
-- 新增項目：「執行」歷史記錄（第 38 項）；新增 `--temp-days`、進度條、SHA-256 雜湊檔、版本資訊、MIT 授權。
+- 新增項目：「執行」歷史記錄（第 38 項）、剪貼簿與資源回收筒（第 54 項）；新增 `--temp-days`、進度條、SHA-256 雜湊檔、版本資訊、MIT 授權。
 
 其餘文件：[all_in_one.md](all_in_one.md)（完整彙整與 UI 詳述）、[spec.md](spec.md)、[config.md](config.md)、[signing.md](signing.md)。

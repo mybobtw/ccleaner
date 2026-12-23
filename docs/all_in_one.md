@@ -23,7 +23,7 @@
 | --- | --- |
 | 名稱 | 瀏覽器與系統暫存清理工具（`browser_cleaner.exe`） |
 | 技術 | MSVC C++17、Win32 API、GDI+、MSXML6、x64、`/MT`（靜態 CRT） |
-| 目標 | Edge、Chrome、Brave、Opera、Firefox 與使用者 `%TEMP%` |
+| 目標 | Edge、Chrome、Brave、Opera、Firefox、使用者 `%TEMP%`、剪貼簿、資源回收筒 |
 | 形態 | 單一 exe：無參數 = GUI，帶 `--run` / `--list` / `--help` = CLI |
 | 作者 | 嘸用，https://github.com/mybobtw |
 | 限制 | 全程禁用 PowerShell（建置腳本只用 cmd；憑證用 CryptoAPI 小程式建立） |
@@ -116,6 +116,7 @@ ccleaner/
 | 51 | 修掉第 272 行的「變更立即存檔」 | 改為按「儲存設定」才生效（commit `9daf576`） |
 | 52 | commit and push github , release | 發布 `v20261223_081945` |
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
+| 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
 
 完整版（含工作規範與原規格差異）見 [prompts.md](prompts.md)。
 
@@ -252,11 +253,11 @@ x:  0 ........ 20 ........................ 440 ................... 780
 y=0    ┌ 標題列 (logo 16,10 28×28；標題 x=54；–  696,8 32×32；✕ 736,8 32×32) ┐
 y=48   ├──────────────────────────── 分隔線 ───────────────────────────────┤
 y=56   │ ▌清理項目                         ▌目標瀏覽器                      │
-y=84   │ [16 個勾選項 兩欄 x=20 / x=220]    [5 個瀏覽器 x=440]               │
+y=84   │ [18 個勾選項 兩欄 x=20 / x=220]    [5 個瀏覽器 x=440]               │
 y=230  │                                    ▌排程與啟動                      │
 y=262  │                                    [啟用排程] [每日|每週]           │
 y=292  │                                    時間 [-]HH[+] : [-]MM[+]        │
-y=322  │ [全選][全不選][預設值] (y=326)       [一][二][三][四][五][六][日]    │
+y=322  │ [全選][全不選][預設值] (y=354)       [一][二][三][四][五][六][日]    │
 y=356  │                                    [開機自動啟動] [僅預覽]          │
 y=392  │ ┌ 本次釋放容量 (20,392 360×170) ┐   ┌ 近期清理量 (400,392 360×170) ┐ │
 y=574  │ [立即清理] [儲存設定]                                              │
@@ -269,19 +270,19 @@ y=660  └───────────────────────�
 
 左側 3×16 的琥珀色圓角直條，文字在 x+12，粗體 14 px。三個：「清理項目」(20,56)、「目標瀏覽器」(440,56)、「排程與啟動」(440,230)。
 
-#### 清理項目（16 個 CheckBox，每個 196×28）
+#### 清理項目（18 個 CheckBox，每個 196×26）
 
-左欄 x=20、右欄 x=220，列高 28，第 `i` 項 y = 84 + 28·(i 於欄內的列數)。順序：
+左欄 x=20、右欄 x=220，列高 26，第 `i` 項 y = 84 + 26·(i 於欄內的列數)。順序：
 
-| 左欄（y=84…280） | 右欄（y=84…280） |
+| 左欄（y=84…292） | 右欄（y=84…292） |
 | --- | --- |
-| 計量暫存檔案、網際網路歷程記錄、網際網路快取、工作階段、網站偏好設定、當機報告、即時定位、下載歷程記錄 | 最後下載位置、精簡資料庫、使用者暫存檔(%TEMP%)、「執行」歷史記錄、儲存的密碼、儲存的表單資訊、書籤備份、Cookie |
+| 計量暫存檔案、網際網路歷程記錄、網際網路快取、工作階段、網站偏好設定、當機報告、即時定位、下載歷程記錄、最後下載位置 | 精簡資料庫、使用者暫存檔(%TEMP%)、「執行」歷史記錄、儲存的密碼、儲存的表單資訊、書籤備份、Cookie、剪貼簿、資源回收筒 |
 
-預設：前 12 項勾選，後 4 項（密碼、表單、書籤備份、Cookie）不勾。
+預設：前 12 項勾選，後 6 項（密碼、表單、書籤備份、Cookie、剪貼簿、資源回收筒）不勾。
 
-右欄清單下方一列（y=312）是「暫存檔天數」：標籤 (224,312,76×28)、`-` (302, 24×28)、數值 (330, 52×28，置中)、`+` (384, 24×28)。數值依序在 `全部、1、3、7、14、30、60、90、180、365 天` 之間切換（`全部` = 0 = 不看檔案年齡）；只清除最後修改時間早於 N 天前的暫存檔。換算成 XML 的 `SystemPaths@minAgeHours`（天 × 24）。「使用者暫存檔」未勾選時，兩個按鈕灰化。變更後要按「儲存設定」才存檔並生效。
+右欄清單下方一列（y=320）是「暫存檔天數」：標籤 (224,320,76×28)、`-` (302, 24×28)、數值 (330, 52×28，置中)、`+` (384, 24×28)。數值依序在 `全部、1、3、7、14、30、60、90、180、365 天` 之間切換（`全部` = 0 = 不看檔案年齡）；只清除最後修改時間早於 N 天前的暫存檔。換算成 XML 的 `SystemPaths@minAgeHours`（天 × 24）。「使用者暫存檔」未勾選時，兩個按鈕灰化。變更後要按「儲存設定」才存檔並生效。
 
-清單下方（y=350，各 92×30，次要樣式）：「全選」(20)、「全不選」(120)、「預設值」(220)。
+清單下方（y=354，各 92×30，次要樣式）：「全選」(20)、「全不選」(120)、「預設值」(220)。
 
 #### 目標瀏覽器（5 個 CheckBox，150×28，x=440，y=84+28·i）
 
@@ -383,8 +384,11 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 3. 計算總步數（用於百分比）：每個「目標 × 已勾項目」一步 + `%TEMP%` 路徑最上層每個項目一步。
 4. 若非 `--dry-run`、非 `--no-kill`、`KillBrowsers=true`：關閉執行中的目標瀏覽器（`WM_CLOSE` → 等 `GracefulTimeoutMs` → `TerminateProcess` → 等 `ForceTimeoutMs`）。
 5. 逐瀏覽器、逐 Profile、依項目順序處理；「精簡資料庫」永遠最後（讓 `VACUUM` 縮掉前面刪除留下的空間）。
-6. 清 `%TEMP%`（及 `SystemPaths` 其他路徑）。
-7. 回傳摘要；進度固定結尾到 100%。
+6. 清「執行」歷史記錄（有 `--browser` 時看是否列了 `runmru`；否則看是否勾選）。
+7. 清剪貼簿（`clipboard`，判斷方式同上；有內容才清）。
+8. 清空資源回收筒（`recyclebin`，判斷方式同上；先查詢，空的就不動作）。
+9. 清 `%TEMP%`（及 `SystemPaths` 其他路徑）。
+10. 回傳摘要；進度固定結尾到 100%。
 
 ### 4.2 刪除與安全
 
@@ -392,6 +396,9 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 - `%TEMP%` 類路徑中拒絕的路徑（先正規化：`/`、`.`、`..`、結尾的點、8.3 短檔名、junction、SUBST 磁碟）：磁碟根目錄；Windows（`Windows\Temp` 除外）與 Program Files 連同其子資料夾；使用者目錄、AppData（Local／Roaming／LocalLow）、ProgramData、Public、OneDrive、桌面／文件／下載／圖片／音樂／影片這些資料夾本身及其任何上層。其他子資料夾（含 `%LOCALAPPDATA%\Temp`）允許。
 - Cookie 白名單：可寫網域、`*.網域`、網址或中文網域；保留該網域、子網域與上層網域。任一項目無法辨識 → 完全不清 Cookie、計 1 次失敗。
 - `minAgeHours`（預設 **0** = 所有檔案；設 24 則只刪 24 小時以上未修改者）以最後修改時間判斷；`<Exclude>` 萬用字元（`*` `?`，不分大小寫）比對檔名或完整路徑，命中的檔案或資料夾整個跳過；根目錄保留。
+- 剪貼簿：只清目前內容，不清 Win+V 剪貼簿歷程記錄；被占用時重試約 0.5 秒，仍失敗 → 略過。
+- 資源回收筒：包含所有磁碟，無法復原，不顯示確認視窗；項目數計入「檔案」（一個資料夾算一項），大小計入釋放容量；清空後仍留下的項目計入「略過」，呼叫失敗計入「失敗」。
+- 預覽（`--dry-run`／僅預覽）對剪貼簿與資源回收筒只查詢、不清除。
 
 ### 4.3 SQLite
 
@@ -418,8 +425,8 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
 | --- | --- |
 | （無參數） | 啟動 GUI |
 | `--run` | 依設定檔清理；已儲存「僅預覽」時只預覽 |
-| `--list` | 列出目標、Profile、是否已安裝、是否執行中，以及 16 個項目的預設與目前勾選 |
-| `--browser <id,...>` | 只處理指定目標：`edge chrome brave opera firefox temp runmru` 或自訂名稱（小寫、空白換底線） |
+| `--list` | 列出目標、Profile、是否已安裝、是否執行中，以及 18 個項目的預設與目前勾選 |
+| `--browser <id,...>` | 只處理指定目標：`edge chrome brave opera firefox temp runmru clipboard recyclebin` 或自訂名稱（小寫、空白換底線） |
 | `--config <path>` | 指定設定檔 |
 | `--no-kill` | 不關閉瀏覽器 |
 | `--dry-run` | 只統計，不刪除、不修改（已儲存「僅預覽」時不加也一樣） |
@@ -461,7 +468,7 @@ Edge、Chrome、Brave、Opera、Firefox。啟動時偵測各瀏覽器資料夾�
   <CustomPaths><Path name="…" type="chromium|firefox" exe="…" enabled="true">路徑</Path></CustomPaths>
   <CookieWhitelist><Domain>example.com</Domain></CookieWhitelist>
   <SystemPaths minAgeHours="0"><Path>%TEMP%</Path><Exclude>*.lock</Exclude></SystemPaths>
-  <Items><Item id="history" checked="true"/> … 共 16 個 …</Items>
+  <Items><Item id="history" checked="true"/> … 共 18 個 …</Items>
   <RecentStats><Run time="2026-12-22T11:08:04" bytes="5874991829"/></RecentStats>
 </BrowserCleaner>
 ```
@@ -499,7 +506,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 ```
 
 - `build.bat`：`vswhere` 找 MSVC → `vcvars64`；`rc` 編 `src\app.rc`；`cl /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE`；連結 `/SUBSYSTEM:WINDOWS`；若 exe 正在執行會拒絕建置。檔案為 CRLF、訊息為 ASCII。
-- 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
+- 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數、剪貼簿與資源回收筒（假物件：預覽不清除、清除結果統計、失敗與略過、`--browser` 篩選、取消、舊設定檔預設不勾）。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
 - 簽章：自簽憑證 `CN=Browser Cleaner (self-signed)`（RSA 3072／SHA-256／5 年，指紋 `0EC8FB2AB6D15CCF570454BFF1DAB68746EF5EAD`，私鑰不可匯出），`signtool` 簽署、不加時間戳記。自簽憑證不被 Windows 信任，驗證會顯示「不受信任的根憑證」。詳見 [signing.md](signing.md)。
 
 ---
@@ -518,6 +525,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 
 待驗證：
 
+- 剪貼簿與資源回收筒的實際清除，以及排程執行（含鎖定畫面時）是否正常。
 - 排程（`schtasks`）與開機啟動的實機建立／刪除：只測過參數組裝，未在實機建立工作。
 - 多螢幕混合 DPI 拖曳（`WM_DPICHANGED` 重建）。
 - Firefox `places.sqlite` 直接 SQL 刪除與 Chromium `Preferences` 編輯在瀏覽器重啟後的行為（建議先用測試 Profile）。
