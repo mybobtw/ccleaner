@@ -151,7 +151,7 @@ static void TestConfig() {
     CHECK(d.ItemChecked(L"history") && d.ItemChecked(L"temp") && d.ItemChecked(L"compact"));
     CHECK(!d.ItemChecked(L"passwords") && !d.ItemChecked(L"forms") && !d.ItemChecked(L"bookmarkbak") && !d.ItemChecked(L"cookies"));
     CHECK((int)d.items.size() == 18);
-    CHECK(!d.ItemChecked(L"clipboard") && !d.ItemChecked(L"recyclebin"));
+    CHECK(d.ItemChecked(L"clipboard") && d.ItemChecked(L"recyclebin"));
     CHECK(IsGlobalItem(L"temp") && IsGlobalItem(L"runmru") && IsGlobalItem(L"clipboard") && IsGlobalItem(L"recyclebin"));
     CHECK(!IsGlobalItem(L"cookies") && !IsGlobalItem(L"nope"));
     CHECK(d.gracefulTimeoutMs == 3000 && d.forceTimeoutMs == 5000 && d.minAgeHours == 0);
@@ -162,7 +162,7 @@ static void TestConfig() {
     std::wstring f = g_root + L"\\cfg.xml", err;
     Config c = DefaultConfig();
     c.SetItem(L"cookies", true);
-    c.SetItem(L"recyclebin", true);
+    c.SetItem(L"recyclebin", false);
     c.SetBrowser(L"opera", false);
     c.schedEnabled = true; c.schedType = L"weekly"; c.schedHour = 7; c.schedMin = 5; c.schedDays = L"MON,FRI";
     c.cookieWhitelist = {L"a.com", L"b.org"};
@@ -175,7 +175,7 @@ static void TestConfig() {
     Config l;
     CHECK(LoadConfig(f, l, err) == LoadResult::Ok);
     CHECK(l.ItemChecked(L"cookies") && !l.BrowserEnabled(L"opera") && l.BrowserEnabled(L"edge"));
-    CHECK(l.ItemChecked(L"recyclebin") && !l.ItemChecked(L"clipboard"));
+    CHECK(!l.ItemChecked(L"recyclebin") && l.ItemChecked(L"clipboard"));
     CHECK(l.schedEnabled && l.schedType == L"weekly" && l.schedHour == 7 && l.schedMin == 5 && l.schedDays == L"MON,FRI");
     CHECK(l.cookieWhitelist == c.cookieWhitelist && l.minAgeHours == 6 && l.excludes == c.excludes && l.sysPaths == c.sysPaths);
     CHECK(l.logRetentionDays == 9 && l.autostart && !l.killBrowsers && l.dryRun && l.chartPoints == 7);
@@ -197,7 +197,10 @@ static void TestConfig() {
     Put(g_root + L"\\old.xml", "<BrowserCleaner><Items><Item id=\"cache\" checked=\"false\"/></Items></BrowserCleaner>");
     Config o;
     CHECK(LoadConfig(g_root + L"\\old.xml", o, err) == LoadResult::Ok);
-    CHECK(!o.ItemChecked(L"cache") && !o.ItemChecked(L"clipboard") && !o.ItemChecked(L"recyclebin"));
+    CHECK(!o.ItemChecked(L"cache") && o.ItemChecked(L"clipboard") && o.ItemChecked(L"recyclebin"));
+    Put(g_root + L"\\off.xml", "<BrowserCleaner><Items><Item id=\"clipboard\" checked=\"false\"/><Item id=\"recyclebin\" checked=\"false\"/></Items></BrowserCleaner>");
+    CHECK(LoadConfig(g_root + L"\\off.xml", o, err) == LoadResult::Ok);
+    CHECK(!o.ItemChecked(L"clipboard") && !o.ItemChecked(L"recyclebin"));
     Put(g_root + L"\\dtd.xml", "<!DOCTYPE x [<!ENTITY e \"v\">]><BrowserCleaner/>");
     CHECK(LoadConfig(g_root + L"\\dtd.xml", m, err) == LoadResult::Invalid);
 }

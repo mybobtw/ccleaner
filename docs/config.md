@@ -39,5 +39,5 @@
 ```
 
 驗證規則：布林只接受 `true/false/1/0`；數值超出範圍會被夾住；格式錯誤、未知的 `type`、DTD、根節點不是 `BrowserCleaner` 一律視為異常
-（CLI 結束代碼 3；GUI 使用預設值並把原檔備份為 `browser_cleaner.xml.bad`）。未出現的節點沿用預設值。舊設定檔沒有 `clipboard`、`recyclebin` 時視為不勾。
+（CLI 結束代碼 3；GUI 使用預設值並把原檔備份為 `browser_cleaner.xml.bad`）。未出現的節點沿用預設值。舊設定檔沒有 `clipboard`、`recyclebin` 時視為勾選，下次清理（含排程）就會清除剪貼簿與資源回收筒。
 `CookieWhitelist` 只要有任一項目無法辨識，本次完全不清 Cookie，並計 1 次失敗。

@@ -23,8 +23,8 @@ const ItemDef kItemDefs[kItemCount] = {
     {L"forms",        L"儲存的表單資訊",       false},
     {L"bookmarkbak",  L"書籤備份",             false},
     {L"cookies",      L"Cookie",               false},
-    {L"clipboard",    L"剪貼簿",               false, true},
-    {L"recyclebin",   L"資源回收筒",           false, true},
+    {L"clipboard",    L"剪貼簿",               true,  true},
+    {L"recyclebin",   L"資源回收筒",           true,  true},
 };
 
 bool IsGlobalItem(const std::wstring& id) {

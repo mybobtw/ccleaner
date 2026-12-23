@@ -69,6 +69,7 @@
 | 52 | commit and push github , release | 發布 `v20261223_081945` |
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
 | 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
+| 55 | 剪貼簿、資源回收筒，預設要打勾 | `clipboard`、`recyclebin` 改為預設勾選 |
 
 自動模式的權限授權（你貼的「Permission granted for this exact command only…」）不算提示，沒有列入。第 2 項的原始規格見下一節。
 

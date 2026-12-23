@@ -117,6 +117,7 @@ ccleaner/
 | 52 | commit and push github , release | 發布 `v20261223_081945` |
 | 53 | 更新相關文件，並寫入 .md | 本次文件更新 |
 | 54 | 加入清理功能目標：剪貼簿、資源回收筒 | 新增項目 `clipboard`、`recyclebin`（預設不勾） |
+| 55 | 剪貼簿、資源回收筒，預設要打勾 | `clipboard`、`recyclebin` 改為預設勾選 |
 
 完整版（含工作規範與原規格差異）見 [prompts.md](prompts.md)。
 
@@ -278,7 +279,7 @@ y=660  └───────────────────────�
 | --- | --- |
 | 計量暫存檔案、網際網路歷程記錄、網際網路快取、工作階段、網站偏好設定、當機報告、即時定位、下載歷程記錄、最後下載位置 | 精簡資料庫、使用者暫存檔(%TEMP%)、「執行」歷史記錄、儲存的密碼、儲存的表單資訊、書籤備份、Cookie、剪貼簿、資源回收筒 |
 
-預設：前 12 項勾選，後 6 項（密碼、表單、書籤備份、Cookie、剪貼簿、資源回收筒）不勾。
+預設：前 12 項與最後 2 項（剪貼簿、資源回收筒）勾選，中間 4 項（密碼、表單、書籤備份、Cookie）不勾。舊設定檔沒有 `clipboard`、`recyclebin` 時視為勾選，下次清理（含排程）就會清除剪貼簿與資源回收筒。
 
 右欄清單下方一列（y=320）是「暫存檔天數」：標籤 (224,320,76×28)、`-` (302, 24×28)、數值 (330, 52×28，置中)、`+` (384, 24×28)。數值依序在 `全部、1、3、7、14、30、60、90、180、365 天` 之間切換（`全部` = 0 = 不看檔案年齡）；只清除最後修改時間早於 N 天前的暫存檔。換算成 XML 的 `SystemPaths@minAgeHours`（天 × 24）。「使用者暫存檔」未勾選時，兩個按鈕灰化。變更後要按「儲存設定」才存檔並生效。
 
@@ -506,7 +507,7 @@ set SIGN_SHA1=<指紋> & build.bat   rem 建置後簽署
 ```
 
 - `build.bat`：`vswhere` 找 MSVC → `vcvars64`；`rc` 編 `src\app.rc`；`cl /O2 /MT /W4 /EHsc /utf-8 /std:c++17 /DUNICODE /D_UNICODE`；連結 `/SUBSYSTEM:WINDOWS`；若 exe 正在執行會拒絕建置。檔案為 CRLF、訊息為 ASCII。
-- 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數、剪貼簿與資源回收筒（假物件：預覽不清除、清除結果統計、失敗與略過、`--browser` 篩選、取消、舊設定檔預設不勾）。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
+- 測試：容量格式、萬用字元、危險路徑、JSON／prefs 編輯、Cookie SQL（含注入字元過濾）、白名單網域正規化、清理鎖、設定檔合併寫入、已儲存的僅預覽、設定檔讀寫與異常、SQLite（成功、容錯、失敗還原、鎖定、VACUUM）、完整清理（dry-run、Cookie 白名單、`minAgeHours`、`Exclude`、`--skip-temp`/`--include-temp`/`--browser`、危險路徑）、進度單調且終於 100、關閉程序（正常／強制／`--no-kill`）、`schtasks` 參數、剪貼簿與資源回收筒（假物件：預覽不清除、清除結果統計、失敗與略過、`--browser` 篩選、取消、舊設定檔預設勾選、明確 `checked="false"` 維持不勾）。測試只在 `%TEMP%\bc_test_<pid>` 的夾具內操作。
 - 簽章：自簽憑證 `CN=Browser Cleaner (self-signed)`（RSA 3072／SHA-256／5 年，指紋 `0EC8FB2AB6D15CCF570454BFF1DAB68746EF5EAD`，私鑰不可匯出），`signtool` 簽署、不加時間戳記。自簽憑證不被 Windows 信任，驗證會顯示「不受信任的根憑證」。詳見 [signing.md](signing.md)。
 
 ---

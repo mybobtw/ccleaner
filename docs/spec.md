@@ -26,8 +26,10 @@
 | forms | 儲存的表單資訊 | 不勾 | `Web Data` 的 autofill 表（不含信用卡） | `formhistory.sqlite` |
 | bookmarkbak | 書籤備份 | 不勾 | `Bookmarks.bak` | `bookmarkbackups` |
 | cookies | Cookie | 不勾 | `Network\Cookies`、`Cookies`，套用白名單 | `cookies.sqlite`，套用白名單 |
-| clipboard | 剪貼簿 | 不勾 | 與瀏覽器無關：清除目前的剪貼簿內容（不清 Win+V 剪貼簿歷程記錄） | 同左 |
-| recyclebin | 資源回收筒 | 不勾 | 與瀏覽器無關：清空所有磁碟的資源回收筒，無法復原 | 同左 |
+| clipboard | 剪貼簿 | 勾 | 與瀏覽器無關：清除目前的剪貼簿內容（不清 Win+V 剪貼簿歷程記錄） | 同左 |
+| recyclebin | 資源回收筒 | 勾 | 與瀏覽器無關：清空所有磁碟的資源回收筒，無法復原 | 同左 |
+
+舊設定檔沒有 `clipboard`、`recyclebin` 時視為勾選，下次清理（含排程）就會清除剪貼簿與資源回收筒。
 
 ## 行為
 
